@@ -7,7 +7,9 @@
 # ==============================================================================
 FROM ubuntu:24.04 AS builder
 
-ENV DEBIAN_FRONTEND=noninteractive
+ENV DEBIAN_FRONTEND=noninteractive \
+    LANG=C.UTF-8 \
+    LC_ALL=C.UTF-8
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
@@ -82,6 +84,8 @@ LABEL org.opencontainers.image.source="https://github.com/tl6251013-cpu/vscode-w
 LABEL org.opencontainers.image.description="Official NASA OpenVSP 3.57.1 C++ + SUAVE 2.5.2 Cloud Backend for VS Code Windows Web"
 
 ENV DEBIAN_FRONTEND=noninteractive \
+    LANG=C.UTF-8 \
+    LC_ALL=C.UTF-8 \
     PYTHONUNBUFFERED=1 \
     PUBLIC_BRIDGE=1 \
     PYTHONPATH="/opt/suave:/opt/suave/Vehicles" \
