@@ -107,12 +107,13 @@ COPY --from=builder /opt/suave /opt/suave
 COPY --from=builder /opt/vsp-bin/ /usr/local/bin/
 
 RUN pip install --no-cache-dir "setuptools<81" plotly
+COPY sitecustomize.py /opt/venv/lib/python3.12/site-packages/sitecustomize.py
 
 WORKDIR /app
 COPY suave_bridge.py /app/suave_bridge.py
 
 # Smoke-test OpenVSP C++ + SUAVE 2.5.2 geometry & STL export at build time!
-RUN python -c "import openvsp as vsp, SUAVE; print('OpenVSP:', vsp.GetVSPVersion(), '| SUAVE:', SUAVE.__version__); vsp.ClearVSPModel(); wid = vsp.AddGeom('WING'); vsp.Update(); vsp.ExportFile('/tmp/test.stl', vsp.SET_ALL, vsp.EXPORT_STL); import os; assert os.path.getsize('/tmp/test.stl') > 100; os.remove('/tmp/test.stl'); print('OpenVSP C++ STL export OK!')"
+RUN python -c "import openvsp as vsp, SUAVE; print('OpenVSP:', vsp.GetVSPVersion(), '| SUAVE:', SUAVE.__version__); vsp.VSPCheckSetup(); vsp.ClearVSPModel(); wid = vsp.AddGeom('WING'); vsp.Update(); vsp.ExportFile('/tmp/test.stl', vsp.SET_ALL, vsp.EXPORT_STL); import os; assert os.path.getsize('/tmp/test.stl') > 100; os.remove('/tmp/test.stl'); print('OpenVSP C++ STL export OK!')"
 
 RUN useradd -m -u 1000 user && chmod -R a+rX /opt/venv /opt/suave /app
 USER user
