@@ -542,32 +542,63 @@ export function disconnectSuaveBridge() {
   state.appendOutput("SUAVE 2.5.2", "Switched back to built-in WebAssembly SUAVE 2.5.2 engine.");
 }
 
+function collectBridgeFiles(scriptPath) {
+  const allowedExt = /\.(py|txt|dat|csv|json|af|cfg|ini|yml|yaml|xml|vsp3|bem)$/i;
+  const maxFileBytes = 150 * 1024;
+  const maxTotalBytes = 300 * 1024;
+  const out = {};
+  let total = 0;
+  for (const [relPath, content] of Object.entries(vfs.files)) {
+    if (relPath === scriptPath) continue;
+    if (!allowedExt.test(relPath)) continue;
+    if (typeof content !== "string") continue;
+    if (content.length > maxFileBytes) continue;
+    if (total + content.length > maxTotalBytes) continue;
+    out[relPath] = content;
+    total += content.length;
+  }
+  return out;
+}
+
 async function runViaBridge({ scriptPath, code, onStdout, onStderr, onProgress }) {
   onProgress(`Sending job to Cloud OpenVSP C++ / SUAVE Bridge (${suaveStatus.bridgeUrl})...`);
   const t0 = performance.now();
   const authHeaders = suaveStatus.bridgeToken ? { Authorization: `Bearer ${suaveStatus.bridgeToken}` } : {};
-  const headers = {
-    "Content-Type": "application/json",
-    ...authHeaders
-  };
+  // Use CORS-simple Content-Type (text/plain) when public (no auth token) to skip OPTIONS preflight
+  // completely across Chrome/Edge/Safari & strict proxies; suave_bridge.py parses raw UTF-8 JSON directly.
+  const headers = suaveStatus.bridgeToken
+    ? { "Content-Type": "application/json", ...authHeaders }
+    : { "Content-Type": "text/plain;charset=UTF-8" };
+
   let execCode = code !== null ? code : (vfs.readFile(scriptPath) ?? "");
   if (execCode.includes("OpenVSP") && !execCode.includes("ErrorMgrSingleton_getInstance")) {
     execCode = `import os as _os, openvsp as _vsp; (setattr(_vsp, "ErrorMgrSingleton_getInstance", _vsp.ErrorMgrSingleton.getInstance) if not hasattr(_vsp, "ErrorMgrSingleton_getInstance") and hasattr(_vsp, "ErrorMgrSingleton") else None); (_os.symlink("/opt/suave/Vehicles", "../Vehicles") if _os.path.isdir("/opt/suave/Vehicles") and not _os.path.exists("../Vehicles") else None)\n` + execCode;
   }
+  const bridgeFiles = collectBridgeFiles(scriptPath);
   const payload = JSON.stringify({
     scriptPath,
     code: execCode,
-    files: vfs.files
+    files: bridgeFiles
+  });
+
+  const postRun = (bodyStr) => fetch(`${suaveStatus.bridgeUrl}/api/run`, {
+    method: "POST",
+    mode: "cors",
+    credentials: "omit",
+    headers,
+    body: bodyStr
   });
 
   let resp;
+  let firstErr = null;
   try {
-    resp = await fetch(`${suaveStatus.bridgeUrl}/api/run`, { method: "POST", headers, body: payload });
-  } catch (_) {
+    resp = await postRun(payload);
+  } catch (err) {
+    firstErr = err;
     resp = { ok: false, status: 503 };
   }
 
-  // If Render Free instance went idle between runs, wake it up cleanly and re-submit once
+  // If Render Free instance went idle between runs or first POST hit a transient network drop, wake & retry
   if (!resp.ok && (resp.status === 502 || resp.status === 503 || resp.status === 504)) {
     suaveStatus.loading = true;
     suaveStatus.loadingText = "Waking OpenVSP Cloud...";
@@ -580,7 +611,22 @@ async function runViaBridge({ scriptPath, code, onStdout, onStderr, onProgress }
       notifyStatusChange();
     }
     onProgress("Server awake! Executing OpenVSP C++ + SUAVE 2.5.2 script...");
-    resp = await fetch(`${suaveStatus.bridgeUrl}/api/run`, { method: "POST", headers, body: payload });
+    try {
+      resp = await postRun(payload);
+    } catch (retryErr) {
+      // Fallback: retry once with minimal payload (active script only, no auxiliary files)
+      const minPayload = JSON.stringify({ scriptPath, code: execCode, files: {} });
+      try {
+        resp = await postRun(minPayload);
+      } catch (minErr) {
+        const kb = (payload.length / 1024).toFixed(1);
+        throw new Error(
+          `Failed to fetch POST /api/run (${kb} KB, /api/health OK). ` +
+          `Browser/network blocked or dropped the POST request (${minErr?.message || retryErr?.message || firstErr?.message || "network error"}). ` +
+          `Try hard-refreshing (Ctrl+Shift+R / Cmd+Shift+R), disabling ad-block/VPN extensions for onrender.com, or check DevTools (F12 -> Network).`
+        );
+      }
+    }
   }
 
   if (!resp.ok) {
