@@ -6,7 +6,7 @@ import { git } from "./git.js";
 import { ICONS } from "./icons.js";
 import { escapeHtml, toggleNotificationCenter, showMenu } from "./menus.js";
 import { openBranchPicker, openLanguagePicker, openEolPicker, openIndentPicker } from "./commandPalette.js";
-import { suaveStatus } from "./suaveRuntime.js";
+import { suaveStatus, DEFAULT_CLOUD_BRIDGE_URL } from "./suaveRuntime.js";
 
 let runCmd = () => {};
 
@@ -79,10 +79,10 @@ export function renderStatusBar() {
   const hasLiveServer = state.extensions.find(e => e.id === "ritwickdey.liveserver")?.installed;
   const hasPrettier = state.extensions.find(e => e.id === "esbenp.prettier-vscode")?.installed;
   const suaveLabel = suaveStatus.loading
-    ? "✈ SUAVE 2.5.2 (Loading...)"
+    ? `✈ ${suaveStatus.loadingText && suaveStatus.loadingText.length < 36 ? suaveStatus.loadingText : "SUAVE 2.5.2 (Loading...)"}`
     : suaveStatus.mode === "bridge"
       ? (suaveStatus.bridgeInfo?.openvsp_version
-          ? `✈ SUAVE 2.5.2 + OpenVSP ${suaveStatus.bridgeInfo.openvsp_version}`
+          ? `✈ SUAVE 2.5.2 + ${suaveStatus.bridgeInfo.openvsp_version} C++`
           : "✈ SUAVE 2.5.2 (Cloud Bridge)")
       : "✈ SUAVE 2.5.2 + 3D (WASM)";
 
@@ -121,14 +121,15 @@ export function renderStatusBar() {
   right.querySelector("#sb-suave")?.addEventListener("click", (e) => {
     const r = e.currentTarget.getBoundingClientRect();
     showMenu([
-      { label: "Engine: In-Browser WebAssembly (All Wi-Fi)", checked: suaveStatus.mode === "pyodide", action: () => runCmd("suave.useWasm") },
-      { label: "Connect OpenVSP C++ / Cloud Bridge (Option 2B)...", checked: suaveStatus.mode === "bridge", action: () => runCmd("suave.connectBridge") },
+      { label: "Engine: In-Browser WebAssembly (All Wi-Fi, Instant)", checked: suaveStatus.mode === "pyodide", action: () => runCmd("suave.useWasm") },
+      { label: "Engine: Cloud NASA OpenVSP 3.57.1 C++ (Render Free)", checked: suaveStatus.mode === "bridge" && suaveStatus.bridgeUrl === DEFAULT_CLOUD_BRIDGE_URL, action: () => runCmd("suave.useCloudOpenVsp") },
+      { label: "Configure Custom OpenVSP / Cloud Bridge URL...", checked: suaveStatus.mode === "bridge" && suaveStatus.bridgeUrl !== DEFAULT_CLOUD_BRIDGE_URL, action: () => runCmd("suave.connectBridge") },
       { sep: true },
       { label: "Run OpenVSP 3D Boeing 737-800 CAD Demo", action: () => runCmd("suave.runOpenVsp3D") },
       { label: "Run Official Boeing 737-800 Mission", action: () => runCmd("suave.runB737") },
       { label: "Run US Standard Atmosphere 1976", action: () => runCmd("suave.runAtmosphere") },
       { label: "Verify SUAVE 2.5.2 Source & Formulas", action: () => runCmd("suave.verify") }
-    ], r.left - 150, r.top - 205);
+    ], r.left - 190, r.top - 235);
   });
   right.querySelector("#sb-live")?.addEventListener("click", () => runCmd("liveServer.goLive"));
   right.querySelector("#sb-prettier")?.addEventListener("click", () => runCmd("editor.action.formatDocument"));

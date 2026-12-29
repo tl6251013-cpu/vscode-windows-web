@@ -74,7 +74,7 @@ class VirtualFileSystem {
         this.files = JSON.parse(saved);
         this.folders = new Set(savedFolders ? JSON.parse(savedFolders) : []);
         this.timeline = savedTimeline ? JSON.parse(savedTimeline) : {};
-        // Ensure official SUAVE 2.5.2 starter scripts exist for returning workspaces too
+        // Ensure official SUAVE 2.5.2 starter scripts exist & upgrade old OpenVSP demo for returning workspaces
         const defaults = getInitialWorkingFiles();
         let injected = false;
         for (const [k, v] of Object.entries(defaults)) {
@@ -82,6 +82,11 @@ class VirtualFileSystem {
             this.files[k] = v;
             injected = true;
           }
+        }
+        const vspKey = "suave_projects/openvsp_B737_3d.py";
+        if (this.files[vspKey] && defaults[vspKey] && !this.files[vspKey].includes("ErrorMgrSingleton_getInstance")) {
+          this.files[vspKey] = defaults[vspKey];
+          injected = true;
         }
         if (injected) this.saveStorage();
       } else {

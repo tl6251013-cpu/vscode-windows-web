@@ -9,6 +9,7 @@ const PYODIDE_CDN = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/";
 const SUAVE_ZIP_URL = "assets/suave-2.5.2.zip";
 const SUAVE_INDEX_URL = "assets/suave-2.5.2-index.json";
 const BRIDGE_STORAGE_KEY = "vscode_win_suave_bridge_v1";
+export const DEFAULT_CLOUD_BRIDGE_URL = "https://suave-openvsp-backend.onrender.com";
 
 let pyodideInstance = null;
 let pyodideLoadingPromise = null;
@@ -464,26 +465,73 @@ json.dumps({"models3d": _m3d, "artifacts": _art})
   return { exitCode, stdout: stdoutBuf, stderr: stderrBuf, plots, models3d, artifacts, elapsedMs, engine: "SUAVE 2.5.2 (WebAssembly)" };
 }
 
-// Connect & test a Native Local/Remote SUAVE Bridge Server (server/suave_bridge.py)
-export async function connectSuaveBridge(url, token) {
-  const cleanUrl = url.trim().replace(/\/+$/, "");
-  const headers = token ? { Authorization: `Bearer ${token.trim()}` } : {};
-  const resp = await fetch(`${cleanUrl}/api/health`, { headers });
-  if (!resp.ok) {
-    throw new Error(`Bridge returned HTTP ${resp.status} (check URL and token)`);
+// Wake-up aware health check (handles Render.com Free cold-start 502/503 seamlessly)
+async function waitForBridgeHealth(cleanUrl, headers, onStatus = () => {}) {
+  const maxAttempts = 22; // ~90s max for Render Free cold start
+  let lastErr = null;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      const resp = await fetch(`${cleanUrl}/api/health`, { headers });
+      if (resp.ok) {
+        const text = await resp.text();
+        try {
+          const info = JSON.parse(text);
+          if (info && info.ok) return info;
+        } catch (_) {
+          // Render wake-up HTML interstitial — retry
+        }
+      } else if (resp.status === 401 || resp.status === 403) {
+        throw new Error(`Bridge returned HTTP ${resp.status} (check Bearer token)`);
+      } else if (resp.status !== 502 && resp.status !== 503 && resp.status !== 504) {
+        throw new Error(`Bridge returned HTTP ${resp.status} (check URL and server)`);
+      }
+      lastErr = new Error(`Bridge waking up (HTTP ${resp.status})`);
+    } catch (err) {
+      if (err.message?.includes("HTTP 401") || err.message?.includes("HTTP 403") || err.message?.includes("check URL")) {
+        throw err;
+      }
+      lastErr = err;
+    }
+    if (attempt < maxAttempts) {
+      const sec = attempt * 4;
+      const msg = `Waking up Render Free OpenVSP C++ server... (${sec}s — free tier cold start takes ~30-60s)`;
+      suaveStatus.loadingText = `Waking OpenVSP Cloud (${sec}s)...`;
+      notifyStatusChange();
+      onStatus(msg);
+      state.appendOutput("SUAVE 2.5.2", msg);
+      await new Promise(r => setTimeout(r, 4000));
+    }
   }
-  const info = await resp.json();
-  suaveStatus.mode = "bridge";
-  suaveStatus.bridgeUrl = cleanUrl;
-  suaveStatus.bridgeToken = token.trim();
-  suaveStatus.bridgeInfo = info;
-  suaveStatus.ready = true;
-  try {
-    localStorage.setItem(BRIDGE_STORAGE_KEY, JSON.stringify({ bridgeUrl: cleanUrl, bridgeToken: token.trim() }));
-  } catch (_) {}
+  throw lastErr || new Error("Bridge server did not respond in time");
+}
+
+// Connect & test a Native Local/Remote SUAVE + OpenVSP C++ Bridge Server
+export async function connectSuaveBridge(url, token = "", onStatus = () => {}) {
+  const cleanUrl = url.trim().replace(/\/+$/, "");
+  const cleanToken = (token || "").trim();
+  const headers = cleanToken ? { Authorization: `Bearer ${cleanToken}` } : {};
+
+  suaveStatus.loading = true;
+  suaveStatus.loadingText = "Connecting OpenVSP C++...";
   notifyStatusChange();
-  state.appendOutput("SUAVE 2.5.2", `Connected to Native Bridge at ${cleanUrl} (Python ${info.python}, SUAVE ${info.suave_version}).`);
-  return info;
+  try {
+    const info = await waitForBridgeHealth(cleanUrl, headers, onStatus);
+    suaveStatus.mode = "bridge";
+    suaveStatus.bridgeUrl = cleanUrl;
+    suaveStatus.bridgeToken = cleanToken;
+    suaveStatus.bridgeInfo = info;
+    suaveStatus.ready = true;
+    try {
+      localStorage.setItem(BRIDGE_STORAGE_KEY, JSON.stringify({ bridgeUrl: cleanUrl, bridgeToken: cleanToken }));
+    } catch (_) {}
+    const vspTag = info.openvsp_version ? `, ${info.openvsp_version}${info.vspaero_available ? " + VSPAERO" : ""}` : "";
+    state.appendOutput("SUAVE 2.5.2", `Connected to Cloud/Native Bridge at ${cleanUrl} (Python ${info.python}, SUAVE ${info.suave_version}${vspTag}).`);
+    return info;
+  } finally {
+    suaveStatus.loading = false;
+    suaveStatus.loadingText = "";
+    notifyStatusChange();
+  }
 }
 
 export function disconnectSuaveBridge() {
@@ -495,21 +543,46 @@ export function disconnectSuaveBridge() {
 }
 
 async function runViaBridge({ scriptPath, code, onStdout, onStderr, onProgress }) {
-  onProgress(`Sending job to Native SUAVE Bridge (${suaveStatus.bridgeUrl})...`);
+  onProgress(`Sending job to Cloud OpenVSP C++ / SUAVE Bridge (${suaveStatus.bridgeUrl})...`);
   const t0 = performance.now();
+  const authHeaders = suaveStatus.bridgeToken ? { Authorization: `Bearer ${suaveStatus.bridgeToken}` } : {};
   const headers = {
     "Content-Type": "application/json",
-    ...(suaveStatus.bridgeToken ? { Authorization: `Bearer ${suaveStatus.bridgeToken}` } : {})
+    ...authHeaders
   };
-  const resp = await fetch(`${suaveStatus.bridgeUrl}/api/run`, {
-    method: "POST",
-    headers,
-    body: JSON.stringify({
-      scriptPath,
-      code: code !== null ? code : (vfs.readFile(scriptPath) ?? ""),
-      files: vfs.files
-    })
+  let execCode = code !== null ? code : (vfs.readFile(scriptPath) ?? "");
+  if (execCode.includes("OpenVSP") && !execCode.includes("ErrorMgrSingleton_getInstance")) {
+    execCode = `import os as _os, openvsp as _vsp; (setattr(_vsp, "ErrorMgrSingleton_getInstance", _vsp.ErrorMgrSingleton.getInstance) if not hasattr(_vsp, "ErrorMgrSingleton_getInstance") and hasattr(_vsp, "ErrorMgrSingleton") else None); (_os.symlink("/opt/suave/Vehicles", "../Vehicles") if _os.path.isdir("/opt/suave/Vehicles") and not _os.path.exists("../Vehicles") else None)\n` + execCode;
+  }
+  const payload = JSON.stringify({
+    scriptPath,
+    code: execCode,
+    files: vfs.files
   });
+
+  let resp;
+  try {
+    resp = await fetch(`${suaveStatus.bridgeUrl}/api/run`, { method: "POST", headers, body: payload });
+  } catch (_) {
+    resp = { ok: false, status: 503 };
+  }
+
+  // If Render Free instance went idle between runs, wake it up cleanly and re-submit once
+  if (!resp.ok && (resp.status === 502 || resp.status === 503 || resp.status === 504)) {
+    suaveStatus.loading = true;
+    suaveStatus.loadingText = "Waking OpenVSP Cloud...";
+    notifyStatusChange();
+    try {
+      await waitForBridgeHealth(suaveStatus.bridgeUrl, authHeaders, onProgress);
+    } finally {
+      suaveStatus.loading = false;
+      suaveStatus.loadingText = "";
+      notifyStatusChange();
+    }
+    onProgress("Server awake! Executing OpenVSP C++ + SUAVE 2.5.2 script...");
+    resp = await fetch(`${suaveStatus.bridgeUrl}/api/run`, { method: "POST", headers, body: payload });
+  }
+
   if (!resp.ok) {
     const txt = await resp.text();
     throw new Error(`Bridge error (${resp.status}): ${txt}`);
@@ -518,7 +591,7 @@ async function runViaBridge({ scriptPath, code, onStdout, onStderr, onProgress }
   if (data.stdout) data.stdout.split(/\r?\n/).forEach(l => onStdout(l));
   if (data.stderr) data.stderr.split(/\r?\n/).filter(Boolean).forEach(l => onStderr(l));
   const engineTag = data.openvspVersion
-    ? `SUAVE ${data.suaveVersion || "2.5.2"} + OpenVSP C++ ${data.openvspVersion} (Cloud Bridge)`
+    ? `SUAVE ${data.suaveVersion || "2.5.2"} + ${data.openvspVersion} C++ (Render Cloud)`
     : `SUAVE ${data.suaveVersion || "2.5.2"} (Cloud Bridge)`;
   return {
     exitCode: data.exitCode ?? 0,

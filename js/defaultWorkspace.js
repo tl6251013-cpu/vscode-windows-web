@@ -518,10 +518,21 @@ def build_nacelle_stl_tris(origin, diameter, length):
 
 
 def run_with_native_openvsp(vehicle):
+    import os
     try:
         import openvsp as vsp
     except ImportError:
         import vsp
+
+    # OpenVSP 3.35+ (SWIG 4) compatibility shim for official SUAVE 2.5.2 (preserves 100% of SUAVE formulas)
+    if not hasattr(vsp, "ErrorMgrSingleton_getInstance") and hasattr(vsp, "ErrorMgrSingleton"):
+        vsp.ErrorMgrSingleton_getInstance = vsp.ErrorMgrSingleton.getInstance
+    if os.path.isdir("/opt/suave/Vehicles") and not os.path.exists("../Vehicles"):
+        try:
+            os.symlink("/opt/suave/Vehicles", "../Vehicles")
+        except OSError:
+            pass
+
     from SUAVE.Input_Output.OpenVSP import write as vsp_write
 
     print(f"Running NATIVE NASA OpenVSP C++ ({vsp.GetVSPVersion()}) with SUAVE {SUAVE.__version__}...")

@@ -20,7 +20,7 @@ import {
   openThemePicker, openLanguagePicker, openEolPicker, openIndentPicker, openBranchPicker
 } from "./commandPalette.js";
 import { initStatusBar } from "./statusbar.js";
-import { suaveStatus, connectSuaveBridge, disconnectSuaveBridge } from "./suaveRuntime.js";
+import { suaveStatus, DEFAULT_CLOUD_BRIDGE_URL, connectSuaveBridge, disconnectSuaveBridge } from "./suaveRuntime.js";
 
 let untitledCounter = 1;
 
@@ -278,22 +278,38 @@ const COMMANDS = [
     run: () => { disconnectSuaveBridge(); state.notify("Switched to built-in WebAssembly SUAVE 2.5.2 (runs on any computer & Wi-Fi)."); }
   },
   {
-    id: "suave.connectBridge", label: "SUAVE 2.5.2: Connect Native / Remote Bridge Server...", category: "SUAVE 2.5.2",
+    id: "suave.useCloudOpenVsp", label: "OpenVSP C++: Connect Free Cloud Server (Render — OpenVSP 3.57.1 + VSPAERO)", category: "OpenVSP + SUAVE",
+    run: () => connectDefaultCloudOpenVsp()
+  },
+  {
+    id: "suave.connectBridge", label: "SUAVE 2.5.2: Configure Custom OpenVSP / Cloud Bridge URL...", category: "SUAVE 2.5.2",
     run: () => openSuaveBridgeDialog()
   },
   { id: "workbench.action.about", label: "Help: About Visual Studio Code", category: "Help", run: () => showAboutDialog() }
 ];
 
+async function connectDefaultCloudOpenVsp() {
+  state.notify("Connecting to Cloud NASA OpenVSP 3.57.1 C++ (Render Free)... Cold start may take 30-60s if sleeping.");
+  try {
+    const info = await connectSuaveBridge(DEFAULT_CLOUD_BRIDGE_URL, "");
+    const vspText = info.openvsp_version ? ` + ${info.openvsp_version} C++${info.vspaero_available ? " + VSPAERO" : ""}` : "";
+    state.notify(`Connected! SUAVE ${info.suave_version}${vspText} ready on Cloud (all Windows/Mac Wi-Fi).`);
+  } catch (err) {
+    state.notify(`Cloud OpenVSP connection failed: ${err.message}`, "error");
+  }
+}
+
 async function openSuaveBridgeDialog() {
   const res = await showModal({
-    title: "Connect OpenVSP C++ + SUAVE 2.5.2 Cloud Bridge (Option 2B)",
+    title: "Connect NASA OpenVSP 3.57.1 C++ + SUAVE 2.5.2 Cloud Bridge (Option 2B)",
     bodyHTML: `
       <p style="margin:0 0 10px;color:var(--fg-muted);font-size:12px;">
-        Deploy <code>cloud-openvsp/</code> (Docker) to a free <strong>Hugging Face Space</strong> (or VPS / local machine) to run native <strong>NASA OpenVSP C++</strong> (<code>import openvsp as vsp</code>, <code>vsp_write</code>, <code>CompGeom</code>, <code>VSPAERO</code>) from any Windows/Mac browser!
+        Pre-configured with your free <strong>Render.com Cloud Server</strong> running native <strong>NASA OpenVSP 3.57.1 C++</strong> (<code>import openvsp as vsp</code>, <code>vsp_write</code>, <code>CompGeom</code>, <code>VSPAERO</code>) + official <strong>SUAVE 2.5.2</strong> — works from any Windows/Mac browser on any Wi-Fi!<br/>
+        <span style="opacity:0.85;">Note: Render Free spins down after 15 min idle; first connect wakes it automatically in ~30–60s.</span>
       </p>
       <label style="display:block;font-size:12px;margin-bottom:4px;">Cloud / Local Bridge URL:</label>
-      <input id="bridge-url-inp" class="vscode-input" style="margin-bottom:10px;" placeholder="https://your-user-suave-openvsp.hf.space or http://127.0.0.1:7860" value="${suaveStatus.bridgeUrl || "http://127.0.0.1:7860"}" />
-      <label style="display:block;font-size:12px;margin-bottom:4px;">Bearer Auth Token (leave empty if Public Space):</label>
+      <input id="bridge-url-inp" class="vscode-input" style="margin-bottom:10px;" placeholder="${DEFAULT_CLOUD_BRIDGE_URL}" value="${suaveStatus.bridgeUrl || DEFAULT_CLOUD_BRIDGE_URL}" />
+      <label style="display:block;font-size:12px;margin-bottom:4px;">Bearer Auth Token (leave empty for public Render Cloud):</label>
       <input id="bridge-tok-inp" class="vscode-input" placeholder="Optional — only if AUTH_TOKEN is configured" value="${suaveStatus.bridgeToken || ""}" />
     `,
     buttons: [
@@ -306,11 +322,12 @@ async function openSuaveBridgeDialog() {
     disconnectSuaveBridge();
     state.notify("Using in-browser SUAVE 2.5.2 WebAssembly engine.");
   } else if (res === "connect") {
-    const url = document.getElementById("bridge-url-inp")?.value || "";
+    const url = document.getElementById("bridge-url-inp")?.value || DEFAULT_CLOUD_BRIDGE_URL;
     const tok = document.getElementById("bridge-tok-inp")?.value || "";
+    state.notify("Connecting to OpenVSP C++ Bridge... (auto-waking Render Free if sleeping)");
     try {
       const info = await connectSuaveBridge(url, tok);
-      const vspText = info.openvsp_version ? ` + OpenVSP C++ ${info.openvsp_version}` : "";
+      const vspText = info.openvsp_version ? ` + ${info.openvsp_version} C++${info.vspaero_available ? " + VSPAERO" : ""}` : "";
       state.notify(`Connected: SUAVE ${info.suave_version}${vspText} (Python ${info.python})!`);
     } catch (err) {
       state.notify(`Bridge connection failed: ${err.message}`, "error");
