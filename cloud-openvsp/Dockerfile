@@ -114,9 +114,9 @@ COPY suave_bridge.py /app/suave_bridge.py
 # Smoke-test OpenVSP C++ + SUAVE 2.5.2 geometry & STL export at build time!
 RUN python -c "import openvsp as vsp, SUAVE; print('OpenVSP:', vsp.GetVSPVersion(), '| SUAVE:', SUAVE.__version__); vsp.VSPCheckSetup(); vsp.ClearVSPModel(); wid = vsp.AddGeom('WING'); vsp.Update(); vsp.ExportFile('/tmp/test.stl', vsp.SET_ALL, vsp.EXPORT_STL); import os; assert os.path.getsize('/tmp/test.stl') > 100; os.remove('/tmp/test.stl'); print('OpenVSP C++ STL export OK!')"
 
-RUN useradd -m -u 1000 user && chmod -R a+rX /opt/venv /opt/suave /app
-USER user
-ENV HOME=/home/user
+RUN chmod -R a+rX /opt/venv /opt/suave /app
+USER ubuntu
+ENV HOME=/home/ubuntu
 
 EXPOSE 7860 10000
 CMD ["python", "/app/suave_bridge.py", "--host", "0.0.0.0"]
