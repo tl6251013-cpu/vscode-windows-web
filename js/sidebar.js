@@ -764,7 +764,8 @@ function renderDebugView(container) {
   ctrl.innerHTML = `
     <button class="vscode-btn primary" id="dbg-start-btn" title="Start Debugging / Run (F5)">${ICONS.play}</button>
     <select id="dbg-config-select" class="vscode-select">
-      <option value="active-js"${selectedDebugConfig === "active-js" ? " selected" : ""}>Run Active File (Python SUAVE / JS)</option>
+      <option value="active-js"${selectedDebugConfig === "active-js" ? " selected" : ""}>Run Active File (Python SUAVE / OpenVSP / JS)</option>
+      <option value="openvsp-b737"${selectedDebugConfig === "openvsp-b737" ? " selected" : ""}>OpenVSP 3D: Boeing 737-800 CAD Viewer</option>
       <option value="suave-b737"${selectedDebugConfig === "suave-b737" ? " selected" : ""}>SUAVE 2.5.2: Boeing 737-800 Mission</option>
       <option value="suave-verify"${selectedDebugConfig === "suave-verify" ? " selected" : ""}>SUAVE 2.5.2: Verify Formulas</option>
       <option value="algorithms"${selectedDebugConfig === "algorithms" ? " selected" : ""}>Debug src/algorithms.js (Node.js)</option>
@@ -776,6 +777,7 @@ function renderDebugView(container) {
   ctrl.querySelector("#dbg-start-btn").onclick = () => {
     const mode = sel.value;
     if (mode === "live-html") runCmd("liveServer.goLive");
+    else if (mode === "openvsp-b737") { openFile("suave_projects/openvsp_B737_3d.py"); setTimeout(() => runCmd("workbench.action.debug.start"), 60); }
     else if (mode === "suave-b737") { openFile("suave_projects/mission_B737.py"); setTimeout(() => runCmd("workbench.action.debug.start"), 60); }
     else if (mode === "suave-verify") { openFile("suave_projects/verify_suave_252.py"); setTimeout(() => runCmd("workbench.action.debug.start"), 60); }
     else if (mode === "algorithms") { openFile("src/algorithms.js"); setTimeout(() => runCmd("workbench.action.debug.start"), 60); }

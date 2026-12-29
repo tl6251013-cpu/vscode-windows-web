@@ -258,6 +258,10 @@ const COMMANDS = [
     run: () => { state.breakpoints = {}; state.emit("breakpoints", {}); state.notify("Removed all breakpoints."); }
   },
   {
+    id: "suave.runOpenVsp3D", label: "OpenVSP 3D: Build & View Boeing 737-800 3D CAD", category: "OpenVSP + SUAVE",
+    run: () => { openFile("suave_projects/openvsp_B737_3d.py"); setTimeout(() => startDebugging(false), 60); }
+  },
+  {
     id: "suave.runB737", label: "SUAVE 2.5.2: Run Official Boeing 737-800 Mission", category: "SUAVE 2.5.2",
     run: () => { openFile("suave_projects/mission_B737.py"); setTimeout(() => startDebugging(false), 60); }
   },
@@ -282,16 +286,15 @@ const COMMANDS = [
 
 async function openSuaveBridgeDialog() {
   const res = await showModal({
-    title: "Connect Native / Remote SUAVE 2.5.2 Bridge",
+    title: "Connect OpenVSP C++ + SUAVE 2.5.2 Cloud Bridge (Option 2B)",
     bodyHTML: `
       <p style="margin:0 0 10px;color:var(--fg-muted);font-size:12px;">
-        By default, SUAVE 2.5.2 runs natively inside your browser via WebAssembly (works on every computer &amp; Wi-Fi with zero setup).
-        Optionally connect to <code>server/suave_bridge.py</code> running on your local Conda <code>suave252</code> environment or a Cloudflare Tunnel URL:
+        Deploy <code>cloud-openvsp/</code> (Docker) to a free <strong>Hugging Face Space</strong> (or VPS / local machine) to run native <strong>NASA OpenVSP C++</strong> (<code>import openvsp as vsp</code>, <code>vsp_write</code>, <code>CompGeom</code>, <code>VSPAERO</code>) from any Windows/Mac browser!
       </p>
-      <label style="display:block;font-size:12px;margin-bottom:4px;">Bridge Server URL:</label>
-      <input id="bridge-url-inp" class="vscode-input" style="margin-bottom:10px;" placeholder="http://127.0.0.1:8765 or https://xxx.trycloudflare.com" value="${suaveStatus.bridgeUrl || "http://127.0.0.1:8765"}" />
-      <label style="display:block;font-size:12px;margin-bottom:4px;">Bearer Auth Token:</label>
-      <input id="bridge-tok-inp" class="vscode-input" placeholder="Paste token printed by server/suave_bridge.py" value="${suaveStatus.bridgeToken || ""}" />
+      <label style="display:block;font-size:12px;margin-bottom:4px;">Cloud / Local Bridge URL:</label>
+      <input id="bridge-url-inp" class="vscode-input" style="margin-bottom:10px;" placeholder="https://your-user-suave-openvsp.hf.space or http://127.0.0.1:7860" value="${suaveStatus.bridgeUrl || "http://127.0.0.1:7860"}" />
+      <label style="display:block;font-size:12px;margin-bottom:4px;">Bearer Auth Token (leave empty if Public Space):</label>
+      <input id="bridge-tok-inp" class="vscode-input" placeholder="Optional — only if AUTH_TOKEN is configured" value="${suaveStatus.bridgeToken || ""}" />
     `,
     buttons: [
       { label: "Use Built-in WASM", value: "wasm" },
@@ -307,7 +310,8 @@ async function openSuaveBridgeDialog() {
     const tok = document.getElementById("bridge-tok-inp")?.value || "";
     try {
       const info = await connectSuaveBridge(url, tok);
-      state.notify(`Connected to Native SUAVE ${info.suave_version} (Python ${info.python})!`);
+      const vspText = info.openvsp_version ? ` + OpenVSP C++ ${info.openvsp_version}` : "";
+      state.notify(`Connected: SUAVE ${info.suave_version}${vspText} (Python ${info.python})!`);
     } catch (err) {
       state.notify(`Bridge connection failed: ${err.message}`, "error");
     }

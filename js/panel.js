@@ -6,7 +6,7 @@ import { state } from "./state.js";
 import { WORKSPACE_NAME } from "./defaultWorkspace.js";
 import { ICONS } from "./icons.js";
 import { escapeHtml, showMenu } from "./menus.js";
-import { openFile, openLivePreview, stopLiveServer, getFileBufferContent, openSuavePlotsTab } from "./editor.js";
+import { openFile, openLivePreview, stopLiveServer, getFileBufferContent, openSuavePlotsTab, openOpenVsp3DTab } from "./editor.js";
 import { runPythonWithSuave, suaveStatus } from "./suaveRuntime.js";
 
 let runCmd = () => {};
@@ -678,6 +678,10 @@ function executeTerminalCommand(term, rawInput) {
           : `✗ Exited with code ${res.exitCode}`,
         res.exitCode === 0 ? "term-success" : "term-error"
       );
+      if (res.models3d && res.models3d.length) {
+        livePrint(`✈ Opened ${res.models3d.length} 3D model(s) in OpenVSP 3D Viewer.`, "term-info");
+        openOpenVsp3DTab(res.models3d, res.artifacts || [], label, res.engine);
+      }
       if (res.plots && res.plots.length) {
         livePrint(`📊 Opened ${res.plots.length} Matplotlib plot(s) in SUAVE Plots Viewer.`, "term-info");
         openSuavePlotsTab(res.plots, label);

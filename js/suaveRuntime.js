@@ -434,8 +434,34 @@ json.dumps(__suave_captured_plots__)
     plots = JSON.parse(rawPlots || "[]");
   } catch (_) {}
 
+  // Capture any 3D meshes (.stl, .obj) and OpenVSP CAD files (.vsp3) written in runCwd
+  let models3d = [];
+  let artifacts = [];
+  try {
+    const rawArtifacts = pyodide.runPython(`
+import os, json, base64
+_m3d = []
+_art = []
+for _fn in sorted(os.listdir(__vscode_run_cwd__)):
+    _low = _fn.lower()
+    _full = os.path.join(__vscode_run_cwd__, _fn)
+    if not os.path.isfile(_full):
+        continue
+    if _low.endswith((".stl", ".obj")):
+        _b64 = base64.b64encode(open(_full, "rb").read()).decode("ascii")
+        _m3d.append({"name": _fn, "base64": _b64})
+    elif _low.endswith((".vsp3", ".igs", ".stp")):
+        _b64 = base64.b64encode(open(_full, "rb").read()).decode("ascii")
+        _art.append({"name": _fn, "base64": _b64})
+json.dumps({"models3d": _m3d, "artifacts": _art})
+`);
+    const parsedArt = JSON.parse(rawArtifacts || "{}");
+    models3d = parsedArt.models3d || [];
+    artifacts = parsedArt.artifacts || [];
+  } catch (_) {}
+
   const elapsedMs = performance.now() - t0;
-  return { exitCode, stdout: stdoutBuf, stderr: stderrBuf, plots, elapsedMs, engine: "SUAVE 2.5.2 (WebAssembly)" };
+  return { exitCode, stdout: stdoutBuf, stderr: stderrBuf, plots, models3d, artifacts, elapsedMs, engine: "SUAVE 2.5.2 (WebAssembly)" };
 }
 
 // Connect & test a Native Local/Remote SUAVE Bridge Server (server/suave_bridge.py)
@@ -491,12 +517,17 @@ async function runViaBridge({ scriptPath, code, onStdout, onStderr, onProgress }
   const data = await resp.json();
   if (data.stdout) data.stdout.split(/\r?\n/).forEach(l => onStdout(l));
   if (data.stderr) data.stderr.split(/\r?\n/).filter(Boolean).forEach(l => onStderr(l));
+  const engineTag = data.openvspVersion
+    ? `SUAVE ${data.suaveVersion || "2.5.2"} + OpenVSP C++ ${data.openvspVersion} (Cloud Bridge)`
+    : `SUAVE ${data.suaveVersion || "2.5.2"} (Cloud Bridge)`;
   return {
     exitCode: data.exitCode ?? 0,
     stdout: data.stdout || "",
     stderr: data.stderr || "",
     plots: data.plots || [],
+    models3d: data.models3d || [],
+    artifacts: data.artifacts || [],
     elapsedMs: data.elapsedMs ?? (performance.now() - t0),
-    engine: `SUAVE ${data.suaveVersion || "2.5.2"} (Native Bridge)`
+    engine: engineTag
   };
 }

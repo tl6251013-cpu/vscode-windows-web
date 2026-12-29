@@ -81,8 +81,10 @@ export function renderStatusBar() {
   const suaveLabel = suaveStatus.loading
     ? "✈ SUAVE 2.5.2 (Loading...)"
     : suaveStatus.mode === "bridge"
-      ? "✈ SUAVE 2.5.2 (Bridge)"
-      : "✈ SUAVE 2.5.2 (WASM)";
+      ? (suaveStatus.bridgeInfo?.openvsp_version
+          ? `✈ SUAVE 2.5.2 + OpenVSP ${suaveStatus.bridgeInfo.openvsp_version}`
+          : "✈ SUAVE 2.5.2 (Cloud Bridge)")
+      : "✈ SUAVE 2.5.2 + 3D (WASM)";
 
   right.innerHTML = `
     ${isFile ? `
@@ -120,12 +122,13 @@ export function renderStatusBar() {
     const r = e.currentTarget.getBoundingClientRect();
     showMenu([
       { label: "Engine: In-Browser WebAssembly (All Wi-Fi)", checked: suaveStatus.mode === "pyodide", action: () => runCmd("suave.useWasm") },
-      { label: "Connect Native / Remote SUAVE Bridge...", checked: suaveStatus.mode === "bridge", action: () => runCmd("suave.connectBridge") },
+      { label: "Connect OpenVSP C++ / Cloud Bridge (Option 2B)...", checked: suaveStatus.mode === "bridge", action: () => runCmd("suave.connectBridge") },
       { sep: true },
+      { label: "Run OpenVSP 3D Boeing 737-800 CAD Demo", action: () => runCmd("suave.runOpenVsp3D") },
       { label: "Run Official Boeing 737-800 Mission", action: () => runCmd("suave.runB737") },
       { label: "Run US Standard Atmosphere 1976", action: () => runCmd("suave.runAtmosphere") },
       { label: "Verify SUAVE 2.5.2 Source & Formulas", action: () => runCmd("suave.verify") }
-    ], r.left - 130, r.top - 175);
+    ], r.left - 150, r.top - 205);
   });
   right.querySelector("#sb-live")?.addEventListener("click", () => runCmd("liveServer.goLive"));
   right.querySelector("#sb-prettier")?.addEventListener("click", () => runCmd("editor.action.formatDocument"));

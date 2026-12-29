@@ -3,7 +3,7 @@
 import { state } from "./state.js";
 import { vfs } from "./vfs.js";
 import { ICONS } from "./icons.js";
-import { getFileBufferContent, openFile, revealLine, openLivePreview, openSuavePlotsTab } from "./editor.js";
+import { getFileBufferContent, openFile, revealLine, openLivePreview, openSuavePlotsTab, openOpenVsp3DTab } from "./editor.js";
 import { appendDebugConsole } from "./panel.js";
 import { runPythonWithSuave } from "./suaveRuntime.js";
 
@@ -183,6 +183,10 @@ export async function startDebugging(withBreakpoints = true) {
         appendDebugConsole("result", `✓ ${res.engine} exited with code 0 (${(res.elapsedMs / 1000).toFixed(2)} s)`);
       } else {
         appendDebugConsole("error", `✗ ${res.engine} exited with code ${res.exitCode}`);
+      }
+      if (res.models3d && res.models3d.length > 0) {
+        appendDebugConsole("info", `✈ Opened ${res.models3d.length} 3D model(s) in interactive OpenVSP 3D Viewer.`);
+        openOpenVsp3DTab(res.models3d, res.artifacts || [], path.split("/").pop(), res.engine);
       }
       if (res.plots && res.plots.length > 0) {
         appendDebugConsole("info", `Rendered ${res.plots.length} Matplotlib plot(s) in SUAVE Plots Viewer.`);

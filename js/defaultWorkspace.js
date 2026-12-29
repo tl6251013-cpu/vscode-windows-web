@@ -360,6 +360,240 @@ if ($VerboseOutput) {
 }
 `,
 
+  "suave_projects/openvsp_B737_3d.py": `# Official SUAVE 2.5.2 + NASA OpenVSP C++ 3D CAD & Geometry Workflow
+# - When connected to OpenVSP C++ Cloud Bridge (Option 2B): runs REAL NASA OpenVSP C++
+#   (SUAVE.Input_Output.OpenVSP.write -> Boeing_737.vsp3 + CompGeom + EXPORT_STL)!
+# - When running standalone in WebAssembly: generates an accurate 3D STL directly from
+#   official SUAVE 2.5.2 Boeing 737-800 geometry for immediate WebGL 3D inspection!
+# Press F5 to run and open the interactive OpenVSP 3D Viewer!
+
+import math
+import struct
+import numpy as np
+import SUAVE
+from Vehicles.Boeing_737 import vehicle_setup
+
+
+def write_binary_stl(filename, triangles):
+    with open(filename, "wb") as f:
+        header = b"SUAVE 2.5.2 / OpenVSP 3D Geometry Export".ljust(80, b" ")
+        f.write(header[:80])
+        f.write(struct.pack("<I", len(triangles)))
+        for p1, p2, p3 in triangles:
+            u = p2 - p1
+            v = p3 - p1
+            n = np.cross(u, v)
+            norm = np.linalg.norm(n)
+            if norm > 1e-12:
+                n = n / norm
+            else:
+                n = np.array([0.0, 0.0, 1.0])
+            f.write(struct.pack("<3f3f3f3fH", *n, *p1, *p2, *p3, 0))
+
+
+def loft_rings(rings, close_caps=True):
+    tris = []
+    n_r = len(rings)
+    n_p = len(rings[0])
+    for i in range(n_r - 1):
+        r0, r1 = rings[i], rings[i + 1]
+        for j in range(n_p):
+            jn = (j + 1) % n_p
+            p00, p01 = r0[j], r0[jn]
+            p10, p11 = r1[j], r1[jn]
+            tris.append((p00, p10, p11))
+            tris.append((p00, p11, p01))
+    if close_caps and n_r >= 2:
+        c0 = np.mean(rings[0], axis=0)
+        c1 = np.mean(rings[-1], axis=0)
+        for j in range(n_p):
+            jn = (j + 1) % n_p
+            tris.append((c0, rings[0][jn], rings[0][j]))
+            tris.append((c1, rings[-1][j], rings[-1][jn]))
+    return tris
+
+
+def naca0012_profile(chord, tc=0.11, n_pts=14):
+    # Closed airfoil loop in (x, z)
+    beta = np.linspace(0, math.pi, n_pts)
+    xc = 0.5 * (1.0 - np.cos(beta))
+    yt = 5.0 * tc * (0.2969 * np.sqrt(np.maximum(xc, 0)) - 0.1260 * xc - 0.3516 * xc**2 + 0.2843 * xc**3 - 0.1015 * xc**4)
+    upper = [(x * chord, y * chord) for x, y in zip(xc, yt)]
+    lower = [(x * chord, -y * chord) for x, y in zip(xc[-2:0:-1], yt[-2:0:-1])]
+    return upper + lower
+
+
+def build_wing_stl_tris(wing):
+    tris = []
+    ox, oy, oz = wing.origin[0]
+    span = float(wing.spans.projected)
+    half_span = span / 2.0 if wing.symmetric else span
+    c_root = float(wing.chords.root)
+    c_tip = float(wing.chords.tip)
+    sweep = float(getattr(wing.sweeps, "quarter_chord", 0.0) or 0.0)
+    dihedral = float(getattr(wing, "dihedral", 0.0) or 0.0)
+    tc = float(getattr(wing, "thickness_to_chord", 0.11) or 0.11)
+    is_vert = bool(getattr(wing, "vertical", False))
+
+    stations = []
+    if hasattr(wing, "Segments") and len(wing.Segments) >= 2:
+        x_acc, z_acc = 0.0, 0.0
+        prev_y = 0.0
+        segs = list(wing.Segments.values())
+        for idx, seg in enumerate(segs):
+            frac = float(seg.percent_span_location)
+            y = frac * half_span
+            dy = y - prev_y
+            if idx > 0:
+                prev_seg = segs[idx - 1]
+                sw = float(getattr(prev_seg.sweeps, "quarter_chord", sweep) or sweep)
+                dh = float(getattr(prev_seg, "dihedral_outboard", dihedral) or dihedral)
+                x_acc += dy * math.tan(sw)
+                z_acc += dy * math.tan(dh)
+            chord = max(0.35, float(seg.root_chord_percent) * c_root)
+            s_tc = float(getattr(seg, "thickness_to_chord", tc) or tc)
+            stations.append((x_acc, y, z_acc, chord, s_tc))
+            prev_y = y
+    else:
+        stations = [
+            (0.0, 0.0, 0.0, c_root, tc),
+            (half_span * math.tan(sweep), half_span, half_span * math.tan(dihedral), max(0.35, c_tip), tc),
+        ]
+
+    sides = [1.0, -1.0] if (wing.symmetric and not is_vert) else [1.0]
+    for side in sides:
+        rings = []
+        for sx, sy, sz, chord, s_tc in stations:
+            prof = naca0012_profile(chord, s_tc, n_pts=12)
+            ring = []
+            for px, pz in prof:
+                if is_vert:
+                    ring.append(np.array([ox + sx + px, oy + pz, oz + sy]))
+                else:
+                    ring.append(np.array([ox + sx + px, oy + side * sy, oz + sz + pz]))
+            rings.append(ring)
+        tris.extend(loft_rings(rings, close_caps=True))
+    return tris
+
+
+def build_fuselage_stl_tris(fuse):
+    L = float(fuse.lengths.total)
+    W = float(fuse.width)
+    H = float(fuse.heights.maximum)
+    nose_L = min(L * 0.22, float(fuse.fineness.nose) * W)
+    tail_L = min(L * 0.28, float(fuse.fineness.tail) * W)
+    ox, oy, oz = fuse.origin[0]
+
+    xs = np.linspace(0.0, L, 26)
+    thetas = np.linspace(0.0, 2.0 * math.pi, 20, endpoint=False)
+    rings = []
+    for x in xs:
+        if x < nose_L:
+            t = x / max(nose_L, 1e-6)
+            r_scale = math.pow(max(0.02, 1.0 - (1.0 - t) ** 2), 0.55)
+            z_off = -0.18 * H * (1.0 - t) ** 1.6
+        elif x > L - tail_L:
+            t = (L - x) / max(tail_L, 1e-6)
+            r_scale = math.pow(max(0.03, t), 0.72)
+            z_off = 0.34 * H * (1.0 - t) ** 1.4
+        else:
+            r_scale = 1.0
+            z_off = 0.0
+        ry = 0.5 * W * r_scale
+        rz = 0.5 * H * r_scale
+        rings.append([np.array([ox + x, oy + ry * math.cos(th), oz + z_off + rz * math.sin(th)]) for th in thetas])
+    return loft_rings(rings, close_caps=True)
+
+
+def build_nacelle_stl_tris(origin, diameter, length):
+    ox, oy, oz = origin
+    xs = np.linspace(0.0, length, 10)
+    thetas = np.linspace(0.0, 2.0 * math.pi, 16, endpoint=False)
+    rings = []
+    for x in xs:
+        u = x / length
+        r = 0.5 * diameter * (0.82 + 0.18 * math.sin(math.pi * u))
+        rings.append([np.array([ox + x, oy + r * math.cos(th), oz + r * math.sin(th)]) for th in thetas])
+    return loft_rings(rings, close_caps=True)
+
+
+def run_with_native_openvsp(vehicle):
+    try:
+        import openvsp as vsp
+    except ImportError:
+        import vsp
+    from SUAVE.Input_Output.OpenVSP import write as vsp_write
+
+    print(f"Running NATIVE NASA OpenVSP C++ ({vsp.GetVSPVersion()}) with SUAVE {SUAVE.__version__}...")
+    vsp.ClearVSPModel()
+    vsp_write(vehicle, "Boeing_737", write_file=True)
+    vsp.Update()
+
+    # Run native C++ CompGeom for exact wetted area & theoretical volume
+    comp_geom = "CompGeom"
+    vsp.SetAnalysisInputDefaults(comp_geom)
+    res_id = vsp.ExecAnalysis(comp_geom)
+    wet_areas = vsp.GetDoubleResults(res_id, "Wet_Area")
+    theo_vols = vsp.GetDoubleResults(res_id, "Theo_Vol")
+    if wet_areas:
+        print(f"  OpenVSP C++ Total Wetted Area : {sum(wet_areas):.2f} m^2")
+    if theo_vols:
+        print(f"  OpenVSP C++ Total Volume      : {sum(theo_vols):.2f} m^3")
+
+    vsp.WriteVSPFile("Boeing_737.vsp3", vsp.SET_ALL)
+    vsp.ExportFile("Boeing_737.stl", vsp.SET_ALL, vsp.EXPORT_STL)
+    print("✓ Exported Boeing_737.vsp3 and Boeing_737.stl using NASA OpenVSP C++!")
+
+
+def run_suave_3d_preview(vehicle):
+    print(f"Building interactive 3D CAD mesh from official SUAVE {SUAVE.__version__} Boeing 737-800...")
+    print("(Tip: Connect your Option 2B Cloud Docker Server in Status Bar for native NASA OpenVSP C++ .vsp3 / CompGeom / VSPAERO!)")
+
+    all_tris = []
+    for fuse in vehicle.fuselages.values():
+        all_tris.extend(build_fuselage_stl_tris(fuse))
+    for wing in vehicle.wings.values():
+        all_tris.extend(build_wing_stl_tris(wing))
+    if "turbofan" in vehicle.networks:
+        tf = vehicle.networks.turbofan
+        diam = float(getattr(tf, "nacelle_diameter", 1.8) or 1.8)
+        length = float(getattr(tf, "engine_length", 3.2) or 3.2)
+        for eng_org in getattr(tf, "origin", []):
+            all_tris.extend(build_nacelle_stl_tris(eng_org, diam, length))
+
+    out_file = "Boeing_737_SUAVE.stl"
+    write_binary_stl(out_file, all_tris)
+    print("=" * 60)
+    print(f"  Aircraft  : {vehicle.tag}")
+    print(f"  Wingspan  : {vehicle.wings.main_wing.spans.projected:.2f} m")
+    print(f"  Length    : {vehicle.fuselages.fuselage.lengths.total:.2f} m")
+    print(f"  Mesh STL  : {out_file} ({len(all_tris):,} triangles)")
+    print("=" * 60)
+
+
+def main():
+    vehicle = vehicle_setup()
+    has_vsp = False
+    try:
+        import openvsp  # noqa: F401
+        has_vsp = True
+    except ImportError:
+        try:
+            import vsp  # noqa: F401
+            has_vsp = True
+        except ImportError:
+            has_vsp = False
+
+    if has_vsp:
+        run_with_native_openvsp(vehicle)
+    else:
+        run_suave_3d_preview(vehicle)
+
+
+if __name__ == "__main__":
+    main()
+`,
+
   "suave_projects/verify_suave_252.py": `# Official SUAVE 2.5.2 Source & Formula Verification Script
 # Source: https://github.com/suavecode/SUAVE (tag 2.5.2, commit 6554d2b)
 

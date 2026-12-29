@@ -7,6 +7,7 @@ import { ICONS, getFileIcon } from "./icons.js";
 import { registerMonacoThemes, applyWorkbenchTheme } from "./themes.js";
 import { showMenu, escapeHtml } from "./menus.js";
 import { readOfficialSuaveFile } from "./suaveRuntime.js";
+import { mountOpenVspViewer } from "./openvspViewer.js";
 
 const MONACO_CDN_BASES = [
   "https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min",
@@ -392,6 +393,11 @@ export function saveAllFiles() {
 export function openFile(path, { groupIdx = state.activeGroup, line = null, col = 1 } = {}) {
   if (!vfs.isFile(path)) return;
   const ext = path.split(".").pop().toLowerCase();
+  if (ext === "stl" || ext === "obj") {
+    const content = vfs.readFile(path) || "";
+    openOpenVsp3DTab([{ name: path.split("/").pop(), text: content, dataUrl: `data:text/plain;charset=utf-8,${encodeURIComponent(content)}` }], [], path, "Workspace 3D Mesh", groupIdx);
+    return;
+  }
   const isImage = ["png", "jpg", "jpeg", "gif", "webp"].includes(ext);
   state.openTab({
     id: `file:${path}`,
@@ -445,6 +451,15 @@ export function openSuavePlotsTab(plots, sourceTitle = "SUAVE 2.5.2", groupIdx =
     kind: "suave-plots",
     title: `SUAVE Plots (${plots.length}) — ${sourceTitle}`,
     extra: { plots, sourceTitle, generatedAt: new Date().toLocaleTimeString() }
+  }, groupIdx);
+}
+
+export function openOpenVsp3DTab(models3d, downloads = [], sourceTitle = "OpenVSP 3D", engine = "", groupIdx = 1) {
+  state.openTab({
+    id: `openvsp-3d:${sourceTitle}`,
+    kind: "openvsp-3d",
+    title: `OpenVSP 3D — ${models3d[0]?.name || sourceTitle}`,
+    extra: { models: models3d, downloads, sourceTitle, engine }
   }, groupIdx);
 }
 
@@ -902,6 +917,11 @@ function renderCustomView(groupIdx, tab) {
     return;
   }
 
+  if (tab.kind === "openvsp-3d") {
+    mountOpenVspViewer(host, tab.extra || {});
+    return;
+  }
+
   if (tab.kind === "suave-plots") {
     const plots = tab.extra?.plots || [];
     host.innerHTML = `
@@ -1085,7 +1105,7 @@ export function renderTabs(groupIdx) {
     if (tab.kind === "file" || tab.kind === "image" || tab.kind === "suave-source") iconHtml = getFileIcon(tab.path || tab.title);
     else if (tab.kind === "settings") iconHtml = `<span style="display:flex;transform:scale(0.65);">${ICONS.gear}</span>`;
     else if (tab.kind === "diff") iconHtml = ICONS.diff;
-    else if (tab.kind === "markdown-preview" || tab.kind === "live-preview" || tab.kind === "suave-plots") iconHtml = ICONS.preview;
+    else if (tab.kind === "markdown-preview" || tab.kind === "live-preview" || tab.kind === "suave-plots" || tab.kind === "openvsp-3d") iconHtml = ICONS.preview;
 
     let labelClass = "tab-label";
     if (tab.kind === "file" && errFiles.has(tab.path)) labelClass += " has-error";

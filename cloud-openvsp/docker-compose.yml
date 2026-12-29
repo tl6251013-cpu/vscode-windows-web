@@ -1,0 +1,11 @@
+services:
+  suave-openvsp:
+    build: .
+    ports:
+      - "7860:7860"
+    environment:
+      - PORT=7860
+      - PUBLIC_BRIDGE=1
+      # To enable Bearer token auth, set PUBLIC_BRIDGE=0 and uncomment AUTH_TOKEN:
+      # - AUTH_TOKEN=change-me-secret-token
+    restart: unless-stopped

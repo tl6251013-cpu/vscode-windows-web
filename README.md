@@ -1,24 +1,15 @@
-# Visual Studio Code — Windows Web Edition + Official SUAVE 2.5.2
+# Visual Studio Code — Windows Web Edition + SUAVE 2.5.2 + OpenVSP C++
 
-A full-featured web replica of **Visual Studio Code for Windows** with **official Stanford SUAVE 2.5.2** (`suavecode/SUAVE` tag `2.5.2`, commit `6554d2b3d1e7c2f1d4ba572aec99e1fd69d34a93`) integrated directly into the browser — **runs on every computer and any Wi-Fi network** without local installation!
+A full-featured web replica of **Visual Studio Code for Windows** with:
+- **Official Stanford SUAVE 2.5.2** (`suavecode/SUAVE` tag `2.5.2`, commit `6554d2b3d1e7c2f1d4ba572aec99e1fd69d34a93`) running directly in browser WebAssembly on **every computer & any Wi-Fi network**!
+- **Interactive OpenVSP / SUAVE 3D WebGL CAD Viewer** (`.stl` / `.obj` rendering, Iso/Top/Side/Front views, Shaded/Wireframe/X-Ray, `.vsp3` & `.stl` download).
+- **Option 2B: Official NASA OpenVSP C++ Cloud Backend (`cloud-openvsp/`)** — turnkey Ubuntu 24.04 Docker image compiling real NASA **OpenVSP C++ Python API (`openvsp` / `vsp`) + `vspaero` + SUAVE 2.5.2** for free 24/7 hosting on **Hugging Face Spaces** so any Windows/Mac/Linux browser can run native OpenVSP C++ with zero local install!
 
 ## Live Web IDE (Works on Any Computer / Wi-Fi)
 👉 **https://tl6251013-cpu.github.io/vscode-windows-web/**
 
-## Official SUAVE 2.5.2 Aerospace Integration
-- **100% Exact Official Source Code & Formulas**: Bundles all **890 unmodified files** from `suavecode/SUAVE@2.5.2` (`trunk/SUAVE` + `regression/scripts/Vehicles` & Airfoils) in `assets/suave-2.5.2.zip`.
-- **In-Browser SUAVE 2.5.2 Runtime (Default — Works Across All Wi-Fi Networks)**: Powered by Pyodide WebAssembly (Python 3.12 + NumPy 1.26.4 + SciPy 1.13.1 + Matplotlib + scikit-learn). Press **F5** on any `.py` file or run `python suave_projects/mission_B737.py` in the integrated Windows Terminal!
-- **SUAVE Plots Viewer**: Automatically captures high-DPI Matplotlib charts (`plot_altitude_sfc_weight`, `plot_flight_conditions`, `plot_aerodynamic_coefficients`, `plot_drag_components`, etc.) into a split VS Code viewer tab with PNG download.
-- **890-File Official SUAVE 2.5.2 Source Browser**: Search and inspect every official SUAVE 2.5.2 formula file directly in Monaco Editor from Explorer (`SUAVE 2.5.2 SOURCE (890)`).
-- **Optional Native / Remote Bridge (`server/suave_bridge.py`)**: Connect your local Conda `suave252` environment (locally or across Wi-Fi via Cloudflare Tunnel with Bearer Token security) from the Status Bar (`✈ SUAVE 2.5.2`).
-
-## Running the Optional Native Bridge Server
-```bash
-conda activate suave252
-python server/suave_bridge.py --port 8765
-```
-To share your local Conda `suave252` machine across other Wi-Fi networks:
-```bash
-cloudflared tunnel --url http://127.0.0.1:8765
-```
-Then click **✈ SUAVE 2.5.2** on the VS Code Status Bar → **Connect Native / Remote SUAVE Bridge...** and paste the URL + Auth Token.
+## Deploy the Free 24/7 OpenVSP C++ Cloud Backend (Option 2B)
+1. Go to https://huggingface.co/new-space and create a **Docker (Blank)** Space on **CPU basic (Free — 2 vCPU, 16 GB RAM)**.
+2. Upload the contents of [`cloud-openvsp/`](./cloud-openvsp/) (`Dockerfile`, `suave_bridge.py`, `README.md`) to your Space.
+3. Once the Space shows **Running**, copy its URL (`https://<your-username>-<space-name>.hf.space`), open the Web IDE above, click **`✈ SUAVE 2.5.2 + 3D (WASM)`** on the bottom-right Status Bar → **Connect OpenVSP C++ / Cloud Bridge (Option 2B)...** → paste the URL and click **Connect**.
+4. Run `suave_projects/openvsp_B737_3d.py` (`F5`) — executes native C++ `SUAVE.Input_Output.OpenVSP.write()`, `vsp.ComputeCompGeom()`, and exports `Boeing_737.vsp3` + `Boeing_737.stl` right into the interactive 3D Viewer!
