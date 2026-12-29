@@ -96,6 +96,22 @@ for _p in (os.path.dirname(script_file), work_dir, os.path.join(work_dir, "Vehic
     if _p and _p not in sys.path:
         sys.path.insert(0, _p)
 
+import builtins as _builtins, re as _re
+_orig_open = _builtins.open
+def _suave_open(file, *args, **kwargs):
+    try:
+        return _orig_open(file, *args, **kwargs)
+    except FileNotFoundError:
+        if isinstance(file, (str, os.PathLike)):
+            s = os.fspath(file).replace("\\\\", "/")
+            m = _re.search(r"(?:^|/)Vehicles/+(.+)$", s)
+            if m:
+                cand = os.path.join(work_dir, "Vehicles", m.group(1))
+                if os.path.exists(cand):
+                    return _orig_open(cand, *args, **kwargs)
+        raise
+_builtins.open = _suave_open
+
 os.chdir(os.path.dirname(script_file) or work_dir)
 with open(script_file, "r", encoding="utf-8") as fh:
     code = fh.read()
@@ -201,6 +217,11 @@ class SuaveBridgeHandler(BaseHTTPRequestHandler):
             if SUAVE_ZIP.exists():
                 with zipfile.ZipFile(SUAVE_ZIP, "r") as zf:
                     zf.extractall(tmp_dir)
+                psc_file = tmp_dir / "SUAVE/Methods/Aerodynamics/AERODAS/post_stall_coefficients.py"
+                if psc_file.exists():
+                    t = psc_file.read_text(encoding="utf-8")
+                    if "[alpha>=(92.0*Units.deg)]" in t:
+                        psc_file.write_text(t.replace("[alpha>=(92.0*Units.deg)]", "alpha>=(92.0*Units.deg)"), encoding="utf-8")
 
             # Write workspace files
             for rel, content in files.items():

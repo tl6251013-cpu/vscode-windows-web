@@ -238,10 +238,40 @@ def __patched_show__(*args, **kwargs):
 
 plt.show = __patched_show__
 
-# Ensure /workspace and /workspace/Vehicles are on sys.path
+# Ensure /workspace and /workspace/Vehicles are on sys.path + resolve ../Vehicles/ from ANY folder depth!
+import builtins as _builtins, re as _re
 for _p in ("/workspace", "/workspace/Vehicles"):
     if _p not in sys.path:
         sys.path.insert(0, _p)
+
+if os.path.isdir("/workspace/Vehicles") and not os.path.exists("/Vehicles"):
+    try:
+        os.symlink("/workspace/Vehicles", "/Vehicles")
+    except Exception:
+        pass
+
+def _resolve_suave_asset_path(p):
+    if isinstance(p, (str, os.PathLike)):
+        s = os.fspath(p).replace("\\\\", "/")
+        if not os.path.exists(s):
+            m = _re.search(r"(?:^|/)Vehicles/+(.+)$", s)
+            if m:
+                cand = "/workspace/Vehicles/" + m.group(1)
+                if os.path.exists(cand):
+                    return cand
+    return p
+
+_orig_open = _builtins.open
+def _suave_open(file, *args, **kwargs):
+    try:
+        return _orig_open(file, *args, **kwargs)
+    except FileNotFoundError:
+        alt = _resolve_suave_asset_path(file)
+        if alt != file:
+            return _orig_open(alt, *args, **kwargs)
+        raise
+
+_builtins.open = _suave_open
 `;
 
 export async function ensurePyodideSuave(onProgress = () => {}) {
@@ -277,6 +307,14 @@ os.makedirs("/workspace", exist_ok=True)
 with zipfile.ZipFile("/tmp/suave-2.5.2.zip", "r") as zf:
     zf.extractall("/workspace")
 os.remove("/tmp/suave-2.5.2.zip")
+
+# NumPy 1.24+ compatibility fix in RAM (preserves exact AERODAS Eq. 11c formula; avoids list-wrapped 2D boolean mask IndexError)
+_psc = "/workspace/SUAVE/Methods/Aerodynamics/AERODAS/post_stall_coefficients.py"
+if os.path.exists(_psc):
+    _txt = open(_psc, "r", encoding="utf-8").read()
+    _fixed = _txt.replace("[alpha>=(92.0*Units.deg)]", "alpha>=(92.0*Units.deg)")
+    if _fixed != _txt:
+        open(_psc, "w", encoding="utf-8").write(_fixed)
 `);
 
       setStage("Initializing official SUAVE 2.5.2 compatibility layer & verifying package...");
