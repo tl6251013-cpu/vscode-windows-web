@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark-modern">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Visual Studio Code — Windows Web Edition</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath fill='%23007ACC' d='M95.6 15.8L76.4 6.5c-2.2-1.1-4.8-.6-6.5 1.1L34.7 39.8 18.6 27.6c-1.5-1.1-3.6-1-5 .3l-6.4 5.8c-1.7 1.5-1.7 4.2 0 5.7L21.5 50 7.2 60.6c-1.7 1.5-1.7 4.2 0 5.7l6.4 5.8c1.4 1.3 3.5 1.4 5 .3l16.1-12.2 35.2 32.2c1.7 1.7 4.3 2.2 6.5 1.1l19.2-9.3c2.4-1.2 4-3.6 4-6.3V22.1c0-2.7-1.6-5.1-4-6.3zM74.5 67.3L50.8 50l23.7-17.3v34.6z'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="styles/themes.css" />
+  <link rel="stylesheet" href="styles/layout.css" />
+  <link rel="stylesheet" href="styles/components.css" />
+</head>
+<body>
+  <div id="workbench" class="workbench">
+    <!-- Windows Custom Title Bar -->
+    <header id="titlebar" class="titlebar" role="banner">
+      <div class="titlebar-left">
+        <div class="window-appicon" id="app-icon" title="Visual Studio Code"></div>
+        <nav class="menubar" id="menubar" role="menubar" aria-label="Application Menu"></nav>
+      </div>
+      <div class="titlebar-center">
+        <div class="nav-arrows">
+          <button class="icon-btn title-nav-btn" id="btn-nav-back" title="Go Back (Alt+Left)"></button>
+          <button class="icon-btn title-nav-btn" id="btn-nav-forward" title="Go Forward (Alt+Right)"></button>
+        </div>
+        <button class="command-center" id="command-center" title="Search files by name (Ctrl+P) or run commands (Ctrl+Shift+P)">
+          <span class="command-center-icon" id="command-center-icon"></span>
+          <span class="command-center-label" id="command-center-label">my-windows-project</span>
+        </button>
+      </div>
+      <div class="titlebar-right">
+        <div class="layout-controls" id="layout-controls">
+          <button class="icon-btn layout-btn active" id="btn-toggle-sidebar" title="Toggle Primary Side Bar (Ctrl+B)"></button>
+          <button class="icon-btn layout-btn active" id="btn-toggle-panel" title="Toggle Panel (Ctrl+J)"></button>
+          <button class="icon-btn layout-btn" id="btn-toggle-secondary" title="Toggle Secondary Side Bar (Ctrl+Alt+B)"></button>
+          <button class="icon-btn layout-btn" id="btn-customize-layout" title="Customize Layout..."></button>
+        </div>
+        <div class="window-controls" aria-label="Window Controls">
+          <button class="win-ctrl-btn" id="win-minimize" title="Minimize"></button>
+          <button class="win-ctrl-btn" id="win-maximize" title="Maximize / Restore"></button>
+          <button class="win-ctrl-btn win-close" id="win-close" title="Close"></button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Workbench Body -->
+    <div id="workbench-body" class="workbench-body">
+      <!-- Activity Bar -->
+      <aside id="activitybar" class="activitybar" aria-label="Active View Switcher">
+        <div class="activitybar-top" id="activitybar-top"></div>
+        <div class="activitybar-bottom" id="activitybar-bottom"></div>
+      </aside>
+
+      <!-- Primary Side Bar -->
+      <aside id="sidebar" class="sidebar" aria-label="Primary Side Bar">
+        <div class="sidebar-header">
+          <span class="sidebar-title" id="sidebar-title">EXPLORER</span>
+          <div class="sidebar-header-actions" id="sidebar-header-actions"></div>
+        </div>
+        <div class="sidebar-content" id="sidebar-content"></div>
+      </aside>
+      <div class="sash sash-vertical" id="sash-sidebar" data-target="sidebar"></div>
+
+      <!-- Center Column: Editor + Bottom Panel -->
+      <div class="center-column" id="center-column">
+        <!-- Floating Debug Toolbar (shown during debugging) -->
+        <div class="debug-floating-toolbar hidden" id="debug-floating-toolbar">
+          <span class="debug-drag-grip" title="Drag toolbar">⋮⋮</span>
+          <button class="debug-tb-btn" id="dbg-continue" title="Continue (F5)"></button>
+          <button class="debug-tb-btn" id="dbg-step-over" title="Step Over (F10)"></button>
+          <button class="debug-tb-btn" id="dbg-step-into" title="Step Into (F11)"></button>
+          <button class="debug-tb-btn" id="dbg-step-out" title="Step Out (Shift+F11)"></button>
+          <button class="debug-tb-btn" id="dbg-restart" title="Restart (Ctrl+Shift+F5)"></button>
+          <button class="debug-tb-btn danger" id="dbg-stop" title="Stop (Shift+F5)"></button>
+        </div>
+
+        <!-- Editor Groups Area -->
+        <main class="editor-area" id="editor-area">
+          <div class="editor-groups" id="editor-groups">
+            <!-- Group 0 -->
+            <section class="editor-group active" id="editor-group-0" data-group="0">
+              <div class="editor-tabs-bar">
+                <div class="tabs-scroll" id="tabs-0" role="tablist"></div>
+                <div class="editor-actions" id="editor-actions-0"></div>
+              </div>
+              <div class="breadcrumbs-bar" id="breadcrumbs-0"></div>
+              <div class="editor-host" id="editor-host-0">
+                <div class="monaco-container" id="monaco-0"></div>
+                <div class="custom-view-container hidden" id="custom-view-0"></div>
+                <div class="empty-editor-watermark hidden" id="watermark-0"></div>
+              </div>
+            </section>
+
+            <div class="sash sash-vertical hidden" id="sash-split" data-target="split"></div>
+
+            <!-- Group 1 (Split Right) -->
+            <section class="editor-group hidden" id="editor-group-1" data-group="1">
+              <div class="editor-tabs-bar">
+                <div class="tabs-scroll" id="tabs-1" role="tablist"></div>
+                <div class="editor-actions" id="editor-actions-1"></div>
+              </div>
+              <div class="breadcrumbs-bar" id="breadcrumbs-1"></div>
+              <div class="editor-host" id="editor-host-1">
+                <div class="monaco-container" id="monaco-1"></div>
+                <div class="custom-view-container hidden" id="custom-view-1"></div>
+                <div class="empty-editor-watermark hidden" id="watermark-1"></div>
+              </div>
+            </section>
+          </div>
+          <!-- Drag & drop overlay -->
+          <div class="drop-overlay hidden" id="drop-overlay">
+            <div class="drop-overlay-box">Drop files or folders here to add to workspace</div>
+          </div>
+        </main>
+
+        <!-- Bottom Panel -->
+        <div class="sash sash-horizontal" id="sash-panel" data-target="panel"></div>
+        <section id="panel" class="panel" aria-label="Bottom Panel">
+          <div class="panel-header">
+            <div class="panel-tabs" id="panel-tabs" role="tablist"></div>
+            <div class="panel-actions" id="panel-actions"></div>
+          </div>
+          <div class="panel-content" id="panel-content"></div>
+        </section>
+      </div>
+
+      <!-- Secondary Side Bar -->
+      <div class="sash sash-vertical hidden" id="sash-secondary" data-target="secondary"></div>
+      <aside id="secondary-sidebar" class="secondary-sidebar hidden" aria-label="Secondary Side Bar">
+        <div class="sidebar-header">
+          <span class="sidebar-title" id="secondary-title">SECONDARY SIDE BAR</span>
+          <div class="sidebar-header-actions" id="secondary-actions"></div>
+        </div>
+        <div class="secondary-tabs" id="secondary-tabs"></div>
+        <div class="sidebar-content" id="secondary-content"></div>
+      </aside>
+    </div>
+
+    <!-- Status Bar -->
+    <footer id="statusbar" class="statusbar" role="contentinfo">
+      <div class="statusbar-left" id="statusbar-left"></div>
+      <div class="statusbar-center" id="statusbar-center"></div>
+      <div class="statusbar-right" id="statusbar-right"></div>
+    </footer>
+  </div>
+
+  <!-- Zen Mode Hint -->
+  <div id="zen-hint" class="zen-hint hidden">Zen Mode active — Press <strong>Esc Esc</strong> or <strong>Ctrl+K Z</strong> to exit</div>
+
+  <!-- Minimized Banner (Windows minimize simulation) -->
+  <div id="minimized-overlay" class="minimized-overlay hidden">
+    <div class="minimized-taskbar-card">
+      <div class="minimized-icon" id="minimized-icon"></div>
+      <div class="minimized-info">
+        <div class="minimized-title">Visual Studio Code (Windows)</div>
+        <div class="minimized-sub">Window minimized to taskbar</div>
+      </div>
+      <button class="vscode-btn primary" id="btn-restore-window">Restore Window</button>
+    </div>
+  </div>
+
+  <!-- Overlays: Menubar Dropdown, Context Menu, Command Palette, Modals, Notifications -->
+  <div id="menu-dropdown-layer" class="overlay-layer"></div>
+  <div id="context-menu-layer" class="overlay-layer"></div>
+
+  <!-- Command Palette / Quick Input -->
+  <div id="quick-input-backdrop" class="quick-input-backdrop hidden">
+    <div id="quick-input-widget" class="quick-input-widget" role="dialog" aria-label="Quick Input">
+      <div class="quick-input-header">
+        <input id="quick-input-box" class="quick-input-box" type="text" autocomplete="off" spellcheck="false" placeholder="Type a command or search..." />
+      </div>
+      <div id="quick-input-message" class="quick-input-message hidden"></div>
+      <div id="quick-input-list" class="quick-input-list" role="listbox"></div>
+    </div>
+  </div>
+
+  <!-- Modal Dialog -->
+  <div id="modal-backdrop" class="modal-backdrop hidden">
+    <div id="modal-dialog" class="modal-dialog" role="dialog" aria-modal="true">
+      <div class="modal-header">
+        <span id="modal-title" class="modal-title"></span>
+        <button id="modal-close" class="icon-btn" title="Close">✕</button>
+      </div>
+      <div id="modal-body" class="modal-body"></div>
+      <div id="modal-footer" class="modal-footer"></div>
+    </div>
+  </div>
+
+  <!-- Notification Center & Toasts -->
+  <div id="notifications-toasts" class="notifications-toasts"></div>
+  <div id="notifications-center" class="notifications-center hidden">
+    <div class="notif-center-header">
+      <span id="notif-center-title">NO NEW NOTIFICATIONS</span>
+      <div class="notif-center-actions">
+        <button class="icon-btn" id="btn-clear-notifs" title="Clear All Notifications">Clear All</button>
+        <button class="icon-btn" id="btn-close-notif-center" title="Hide Notifications">✕</button>
+      </div>
+    </div>
+    <div class="notif-center-list" id="notif-center-list"></div>
+  </div>
+
+  <!-- Hidden file inputs for local file / folder opening -->
+  <input type="file" id="hidden-file-input" multiple class="hidden" />
+  <input type="file" id="hidden-folder-input" webkitdirectory directory multiple class="hidden" />
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

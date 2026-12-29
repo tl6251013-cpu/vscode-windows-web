@@ -1,0 +1,394 @@
+/* ==========================================================================
+   VS Code for Windows — Authentic Color Themes
+   Default: Dark Modern (VS Code 1.85+ Windows default)
+   ========================================================================== */
+
+:root,
+[data-theme="dark-modern"] {
+  --vscode-font-ui: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", sans-serif;
+  --vscode-font-mono: "Cascadia Code", "Cascadia Mono", Consolas, "Courier New", monospace;
+
+  --bg-titlebar: #181818;
+  --fg-titlebar: #cccccc;
+  --fg-titlebar-inactive: #8b949e;
+  --bg-activitybar: #181818;
+  --fg-activitybar: #d7d7d7;
+  --fg-activitybar-inactive: #868686;
+  --bg-sidebar: #181818;
+  --fg-sidebar: #cccccc;
+  --bg-editor: #1f1f1f;
+  --fg-editor: #cccccc;
+  --bg-tab-bar: #181818;
+  --bg-tab-inactive: #181818;
+  --bg-tab-active: #1f1f1f;
+  --bg-tab-hover: #1f1f1f;
+  --fg-tab-active: #ffffff;
+  --fg-tab-inactive: #9d9d9d;
+  --bg-panel: #181818;
+  --bg-terminal: #181818;
+  --bg-statusbar: #181818;
+  --fg-statusbar: #cccccc;
+  --bg-statusbar-debug: #cc6633;
+  --fg-statusbar-debug: #ffffff;
+  --bg-statusbar-remote: #0078d4;
+  --fg-statusbar-remote: #ffffff;
+
+  --border: #2b2b2b;
+  --border-subtle: #252526;
+  --accent: #0078d4;
+  --accent-hover: #026ec1;
+  --accent-fg: #ffffff;
+  --focus-border: #0078d4;
+
+  --bg-input: #313131;
+  --fg-input: #cccccc;
+  --border-input: #3c3c3c;
+  --bg-dropdown: #252526;
+  --bg-menu: #1f1f1f;
+  --border-menu: #454545;
+  --bg-hover: #2a2d2e;
+  --bg-list-active: #04395e;
+  --fg-list-active: #ffffff;
+  --bg-list-hover: #2a2d2e;
+  --bg-badge: #0078d4;
+  --fg-badge: #ffffff;
+  --bg-command-center: #242424;
+  --border-command-center: #383838;
+
+  --fg-muted: #8b8b8b;
+  --fg-error: #f14c4c;
+  --fg-warning: #cca700;
+  --fg-info: #3794ff;
+  --fg-success: #73c991;
+  --git-modified: #e2c08d;
+  --git-untracked: #73c991;
+  --git-deleted: #c74e39;
+  --git-staged: #81b88b;
+
+  --scrollbar-thumb: rgba(121, 121, 121, 0.4);
+  --scrollbar-thumb-hover: rgba(100, 100, 100, 0.7);
+  --shadow-overlay: 0 8px 24px rgba(0, 0, 0, 0.55);
+  --is-light: 0;
+}
+
+[data-theme="dark-plus"] {
+  --bg-titlebar: #3c3c3c;
+  --fg-titlebar: #cccccc;
+  --bg-activitybar: #333333;
+  --fg-activitybar: #ffffff;
+  --fg-activitybar-inactive: #9c9c9c;
+  --bg-sidebar: #252526;
+  --fg-sidebar: #cccccc;
+  --bg-editor: #1e1e1e;
+  --fg-editor: #d4d4d4;
+  --bg-tab-bar: #252526;
+  --bg-tab-inactive: #2d2d2d;
+  --bg-tab-active: #1e1e1e;
+  --bg-tab-hover: #2a2d2e;
+  --bg-panel: #1e1e1e;
+  --bg-terminal: #1e1e1e;
+  --bg-statusbar: #007acc;
+  --fg-statusbar: #ffffff;
+  --bg-statusbar-remote: #16825d;
+  --border: #3c3c3c;
+  --accent: #007acc;
+  --accent-hover: #1f8ad2;
+  --focus-border: #007fd4;
+  --bg-command-center: #4a4a4a;
+  --border-command-center: #5a5a5a;
+}
+
+[data-theme="light-modern"] {
+  --bg-titlebar: #f8f8f8;
+  --fg-titlebar: #3b3b3b;
+  --fg-titlebar-inactive: #767676;
+  --bg-activitybar: #f8f8f8;
+  --fg-activitybar: #1f1f1f;
+  --fg-activitybar-inactive: #616161;
+  --bg-sidebar: #f8f8f8;
+  --fg-sidebar: #3b3b3b;
+  --bg-editor: #ffffff;
+  --fg-editor: #3b3b3b;
+  --bg-tab-bar: #f8f8f8;
+  --bg-tab-inactive: #f8f8f8;
+  --bg-tab-active: #ffffff;
+  --bg-tab-hover: #f0f0f0;
+  --fg-tab-active: #1f1f1f;
+  --fg-tab-inactive: #616161;
+  --bg-panel: #f8f8f8;
+  --bg-terminal: #ffffff;
+  --bg-statusbar: #f8f8f8;
+  --fg-statusbar: #3b3b3b;
+  --bg-statusbar-debug: #cc6633;
+  --fg-statusbar-debug: #ffffff;
+  --bg-statusbar-remote: #005fb8;
+  --fg-statusbar-remote: #ffffff;
+
+  --border: #e5e5e5;
+  --border-subtle: #ededed;
+  --accent: #005fb8;
+  --accent-hover: #0258a8;
+  --accent-fg: #ffffff;
+  --focus-border: #005fb8;
+
+  --bg-input: #ffffff;
+  --fg-input: #3b3b3b;
+  --border-input: #cecece;
+  --bg-dropdown: #ffffff;
+  --bg-menu: #ffffff;
+  --border-menu: #d4d4d4;
+  --bg-hover: #e8e8e8;
+  --bg-list-active: #0060c0;
+  --fg-list-active: #ffffff;
+  --bg-list-hover: #f2f2f2;
+  --bg-badge: #005fb8;
+  --fg-badge: #ffffff;
+  --bg-command-center: #ececec;
+  --border-command-center: #d8d8d8;
+
+  --fg-muted: #6e6e6e;
+  --fg-error: #e51400;
+  --fg-warning: #bf8803;
+  --fg-info: #1a85ff;
+  --fg-success: #388a34;
+  --git-modified: #895503;
+  --git-untracked: #007100;
+  --git-deleted: #ad0707;
+  --git-staged: #388a34;
+
+  --scrollbar-thumb: rgba(100, 100, 100, 0.35);
+  --scrollbar-thumb-hover: rgba(100, 100, 100, 0.65);
+  --shadow-overlay: 0 6px 20px rgba(0, 0, 0, 0.16);
+  --is-light: 1;
+}
+
+[data-theme="light-plus"] {
+  --bg-titlebar: #dddddd;
+  --fg-titlebar: #333333;
+  --bg-activitybar: #2c2c2c;
+  --fg-activitybar: #ffffff;
+  --fg-activitybar-inactive: #9c9c9c;
+  --bg-sidebar: #f3f3f3;
+  --fg-sidebar: #333333;
+  --bg-editor: #ffffff;
+  --fg-editor: #333333;
+  --bg-tab-bar: #f3f3f3;
+  --bg-tab-inactive: #ececec;
+  --bg-tab-active: #ffffff;
+  --bg-tab-hover: #e5e5e5;
+  --fg-tab-active: #333333;
+  --fg-tab-inactive: #666666;
+  --bg-panel: #ffffff;
+  --bg-terminal: #ffffff;
+  --bg-statusbar: #007acc;
+  --fg-statusbar: #ffffff;
+  --bg-statusbar-remote: #16825d;
+  --border: #e0e0e0;
+  --accent: #007acc;
+  --accent-hover: #0066b8;
+  --bg-input: #ffffff;
+  --fg-input: #333333;
+  --border-input: #cecece;
+  --bg-menu: #ffffff;
+  --border-menu: #d4d4d4;
+  --bg-hover: #e4e6f1;
+  --bg-list-active: #0060c0;
+  --fg-list-active: #ffffff;
+  --bg-list-hover: #e8e8e8;
+  --bg-command-center: #d0d0d0;
+  --border-command-center: #bcbcbc;
+  --fg-muted: #6e6e6e;
+  --git-modified: #895503;
+  --git-untracked: #007100;
+  --git-deleted: #ad0707;
+  --shadow-overlay: 0 6px 20px rgba(0, 0, 0, 0.16);
+  --is-light: 1;
+}
+
+[data-theme="monokai"] {
+  --bg-titlebar: #1e1f1c;
+  --bg-activitybar: #272822;
+  --bg-sidebar: #1e1f1c;
+  --bg-editor: #272822;
+  --fg-editor: #f8f8f2;
+  --bg-tab-bar: #1e1f1c;
+  --bg-tab-inactive: #34352f;
+  --bg-tab-active: #272822;
+  --bg-panel: #1e1f1c;
+  --bg-terminal: #272822;
+  --bg-statusbar: #414339;
+  --fg-statusbar: #f8f8f2;
+  --bg-statusbar-remote: #75715e;
+  --border: #3e3d32;
+  --accent: #a6e22e;
+  --accent-hover: #b6f23e;
+  --accent-fg: #1e1f1c;
+  --focus-border: #75715e;
+  --bg-list-active: #49483e;
+  --bg-list-hover: #3e3d32;
+  --bg-input: #414339;
+  --bg-menu: #1e1f1c;
+  --bg-command-center: #2e2f2a;
+}
+
+[data-theme="dracula"] {
+  --bg-titlebar: #21222c;
+  --bg-activitybar: #343746;
+  --bg-sidebar: #21222c;
+  --bg-editor: #282a36;
+  --fg-editor: #f8f8f2;
+  --bg-tab-bar: #191a21;
+  --bg-tab-inactive: #21222c;
+  --bg-tab-active: #282a36;
+  --bg-panel: #282a36;
+  --bg-terminal: #282a36;
+  --bg-statusbar: #191a21;
+  --fg-statusbar: #f8f8f2;
+  --bg-statusbar-remote: #bd93f9;
+  --fg-statusbar-remote: #191a21;
+  --border: #44475a;
+  --accent: #bd93f9;
+  --accent-hover: #caa4ff;
+  --accent-fg: #191a21;
+  --focus-border: #6272a4;
+  --bg-list-active: #44475a;
+  --bg-list-hover: #343746;
+  --bg-input: #282a36;
+  --bg-menu: #21222c;
+  --bg-command-center: #2b2d3a;
+  --git-modified: #ffb86c;
+  --git-untracked: #50fa7b;
+  --git-deleted: #ff5555;
+}
+
+[data-theme="one-dark-pro"] {
+  --bg-titlebar: #21252b;
+  --bg-activitybar: #282c34;
+  --bg-sidebar: #21252b;
+  --bg-editor: #282c34;
+  --fg-editor: #abb2bf;
+  --bg-tab-bar: #21252b;
+  --bg-tab-inactive: #21252b;
+  --bg-tab-active: #282c34;
+  --bg-panel: #282c34;
+  --bg-terminal: #282c34;
+  --bg-statusbar: #21252b;
+  --fg-statusbar: #9da5b4;
+  --bg-statusbar-remote: #528bff;
+  --border: #181a1f;
+  --accent: #528bff;
+  --accent-hover: #61afef;
+  --focus-border: #528bff;
+  --bg-list-active: #2c313a;
+  --bg-list-hover: #2c313a;
+  --bg-input: #1d1f23;
+  --bg-menu: #21252b;
+  --bg-command-center: #2c313a;
+}
+
+[data-theme="tokyo-night"] {
+  --bg-titlebar: #16161e;
+  --bg-activitybar: #16161e;
+  --bg-sidebar: #16161e;
+  --bg-editor: #1a1b26;
+  --fg-editor: #c0caf5;
+  --bg-tab-bar: #16161e;
+  --bg-tab-inactive: #16161e;
+  --bg-tab-active: #1a1b26;
+  --bg-panel: #16161e;
+  --bg-terminal: #16161e;
+  --bg-statusbar: #16161e;
+  --fg-statusbar: #787c99;
+  --bg-statusbar-remote: #7aa2f7;
+  --fg-statusbar-remote: #16161e;
+  --border: #24283b;
+  --accent: #7aa2f7;
+  --accent-hover: #89b4fa;
+  --focus-border: #3d59a1;
+  --bg-list-active: #283457;
+  --bg-list-hover: #1f2335;
+  --bg-input: #1f2335;
+  --bg-menu: #16161e;
+  --bg-command-center: #1f2335;
+}
+
+[data-theme="github-dark"] {
+  --bg-titlebar: #010409;
+  --bg-activitybar: #0d1117;
+  --bg-sidebar: #010409;
+  --bg-editor: #0d1117;
+  --fg-editor: #e6edf3;
+  --bg-tab-bar: #010409;
+  --bg-tab-inactive: #010409;
+  --bg-tab-active: #0d1117;
+  --bg-panel: #010409;
+  --bg-terminal: #0d1117;
+  --bg-statusbar: #0d1117;
+  --fg-statusbar: #8b949e;
+  --bg-statusbar-remote: #2f81f7;
+  --border: #30363d;
+  --accent: #2f81f7;
+  --accent-hover: #58a6ff;
+  --focus-border: #2f81f7;
+  --bg-list-active: #1f6feb44;
+  --bg-list-hover: #161b22;
+  --bg-input: #0d1117;
+  --bg-menu: #161b22;
+  --bg-command-center: #161b22;
+}
+
+[data-theme="solarized-dark"] {
+  --bg-titlebar: #00212b;
+  --bg-activitybar: #003847;
+  --bg-sidebar: #00212b;
+  --bg-editor: #002b36;
+  --fg-editor: #839496;
+  --bg-tab-bar: #00212b;
+  --bg-tab-inactive: #00212b;
+  --bg-tab-active: #002b36;
+  --bg-panel: #00212b;
+  --bg-terminal: #002b36;
+  --bg-statusbar: #00212b;
+  --fg-statusbar: #93a1a1;
+  --bg-statusbar-remote: #2aa198;
+  --border: #073642;
+  --accent: #268bd2;
+  --accent-hover: #2aa198;
+  --focus-border: #2aa198;
+  --bg-list-active: #073642;
+  --bg-list-hover: #003847;
+  --bg-input: #073642;
+  --bg-menu: #00212b;
+  --bg-command-center: #073642;
+}
+
+[data-theme="high-contrast"] {
+  --bg-titlebar: #000000;
+  --fg-titlebar: #ffffff;
+  --bg-activitybar: #000000;
+  --fg-activitybar: #ffffff;
+  --bg-sidebar: #000000;
+  --fg-sidebar: #ffffff;
+  --bg-editor: #000000;
+  --fg-editor: #ffffff;
+  --bg-tab-bar: #000000;
+  --bg-tab-inactive: #000000;
+  --bg-tab-active: #000000;
+  --bg-panel: #000000;
+  --bg-terminal: #000000;
+  --bg-statusbar: #000000;
+  --fg-statusbar: #ffffff;
+  --bg-statusbar-remote: #000000;
+  --border: #6fc3df;
+  --accent: #f38518;
+  --accent-hover: #ff9c38;
+  --focus-border: #f38518;
+  --bg-input: #000000;
+  --border-input: #6fc3df;
+  --bg-menu: #000000;
+  --border-menu: #6fc3df;
+  --bg-list-active: #004080;
+  --bg-list-hover: #1a1a1a;
+  --bg-command-center: #000000;
+  --border-command-center: #6fc3df;
+}

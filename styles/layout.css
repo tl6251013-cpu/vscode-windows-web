@@ -1,0 +1,904 @@
+/* ==========================================================================
+   VS Code for Windows — Main Workbench Layout
+   ========================================================================== */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  font-family: var(--vscode-font-ui);
+  font-size: 13px;
+  background: var(--bg-editor);
+  color: var(--fg-editor);
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* Custom thin VS Code scrollbars */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb);
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--scrollbar-thumb-hover);
+}
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+.workbench {
+  display: flex;
+  flex-direction: column;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+}
+
+/* Zen Mode */
+.workbench.zen-mode .titlebar,
+.workbench.zen-mode .activitybar,
+.workbench.zen-mode .sidebar,
+.workbench.zen-mode #sash-sidebar,
+.workbench.zen-mode .secondary-sidebar,
+.workbench.zen-mode #sash-secondary,
+.workbench.zen-mode .panel,
+.workbench.zen-mode #sash-panel,
+.workbench.zen-mode .statusbar {
+  display: none !important;
+}
+
+.workbench.zen-mode .editor-area {
+  padding: 12px 10%;
+  background: var(--bg-editor);
+}
+
+/* ==========================================================================
+   Windows Custom Title Bar (35px)
+   ========================================================================== */
+.titlebar {
+  height: 35px;
+  min-height: 35px;
+  background: var(--bg-titlebar);
+  color: var(--fg-titlebar);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: 8px;
+  z-index: 100;
+  position: relative;
+}
+
+.titlebar-left {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.window-appicon {
+  width: 22px;
+  height: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  margin-right: 4px;
+}
+
+.menubar {
+  display: flex;
+  align-items: center;
+  height: 35px;
+  overflow: hidden;
+  min-width: 0;
+}
+
+.menubar-item {
+  height: 24px;
+  padding: 0 7px;
+  border-radius: 4px;
+  border: none;
+  background: transparent;
+  color: var(--fg-titlebar);
+  font-family: var(--vscode-font-ui);
+  font-size: 13px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.menubar-item:hover,
+.menubar-item.open {
+  background: var(--bg-hover);
+}
+
+.titlebar-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: 1 1 140px;
+  min-width: 110px;
+  margin: 0 8px;
+}
+
+.nav-arrows {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.title-nav-btn {
+  width: 24px;
+  height: 24px;
+  opacity: 0.75;
+}
+.title-nav-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.command-center {
+  flex: 1;
+  max-width: 400px;
+  min-width: 80px;
+  height: 24px;
+  background: var(--bg-command-center);
+  border: 1px solid var(--border-command-center);
+  border-radius: 6px;
+  color: var(--fg-titlebar);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-family: var(--vscode-font-ui);
+  font-size: 12px;
+  cursor: pointer;
+  padding: 0 10px;
+  overflow: hidden;
+}
+
+.command-center:hover {
+  border-color: var(--focus-border);
+  background: var(--bg-hover);
+}
+
+.command-center-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.titlebar-right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex: 0 0 auto;
+  height: 35px;
+}
+
+.layout-controls {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-right: 8px;
+}
+
+.layout-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  opacity: 0.72;
+}
+.layout-btn.active {
+  opacity: 1;
+  color: var(--fg-titlebar);
+}
+
+/* Authentic Windows 10/11 Window Control Buttons */
+.window-controls {
+  display: flex;
+  align-items: stretch;
+  height: 35px;
+}
+
+.win-ctrl-btn {
+  width: 46px;
+  height: 35px;
+  border: none;
+  background: transparent;
+  color: var(--fg-titlebar);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.1s ease;
+}
+
+.win-ctrl-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+[data-theme="light-modern"] .win-ctrl-btn:hover,
+[data-theme="light-plus"] .win-ctrl-btn:hover {
+  background: rgba(0, 0, 0, 0.08);
+}
+
+.win-ctrl-btn.win-close:hover {
+  background: #e81123 !important;
+  color: #ffffff !important;
+}
+
+/* ==========================================================================
+   Workbench Body
+   ========================================================================== */
+.workbench-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  position: relative;
+}
+
+/* ==========================================================================
+   Activity Bar (48px)
+   ========================================================================== */
+.activitybar {
+  width: 48px;
+  min-width: 48px;
+  background: var(--bg-activitybar);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  z-index: 20;
+}
+
+.activitybar-top,
+.activitybar-bottom {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+.activity-item {
+  width: 48px;
+  height: 48px;
+  border: none;
+  background: transparent;
+  color: var(--fg-activitybar-inactive);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  cursor: pointer;
+  padding: 0;
+}
+
+.activity-item:hover {
+  color: var(--fg-activitybar);
+}
+
+.activity-item.active {
+  color: var(--fg-activitybar);
+}
+
+.activity-item.active::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--accent);
+}
+
+.activity-badge {
+  position: absolute;
+  right: 6px;
+  bottom: 8px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: var(--bg-badge);
+  color: var(--fg-badge);
+  font-size: 10px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+
+/* ==========================================================================
+   Primary & Secondary Side Bars
+   ========================================================================== */
+.sidebar {
+  width: 260px;
+  min-width: 170px;
+  max-width: 600px;
+  background: var(--bg-sidebar);
+  color: var(--fg-sidebar);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.secondary-sidebar {
+  width: 280px;
+  min-width: 200px;
+  max-width: 560px;
+  background: var(--bg-sidebar);
+  color: var(--fg-sidebar);
+  border-left: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.sidebar-header {
+  height: 35px;
+  min-height: 35px;
+  padding: 0 12px 0 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.sidebar-title {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: var(--fg-sidebar);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sidebar-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.sidebar-content {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ==========================================================================
+   Sashes (Resizable Split Handles)
+   ========================================================================== */
+.sash {
+  position: relative;
+  z-index: 30;
+  flex-shrink: 0;
+  background: transparent;
+  transition: background 0.15s ease;
+}
+
+.sash:hover,
+.sash.dragging {
+  background: var(--focus-border);
+}
+
+.sash-vertical {
+  width: 4px;
+  margin-left: -2px;
+  margin-right: -2px;
+  cursor: col-resize;
+}
+
+.sash-horizontal {
+  height: 4px;
+  margin-top: -2px;
+  margin-bottom: -2px;
+  cursor: row-resize;
+}
+
+/* ==========================================================================
+   Center Column (Editor + Panel)
+   ========================================================================== */
+.center-column {
+  flex: 1;
+  min-width: 260px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+  background: var(--bg-editor);
+}
+
+.editor-area {
+  flex: 1;
+  min-height: 120px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+}
+
+.editor-groups {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+}
+
+.editor-group {
+  flex: 1;
+  min-width: 180px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+}
+
+.editor-group[data-group="1"] {
+  border-left: 1px solid var(--border);
+}
+
+/* Tabs Bar */
+.editor-tabs-bar {
+  height: 35px;
+  min-height: 35px;
+  background: var(--bg-tab-bar);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  overflow: hidden;
+}
+
+.tabs-scroll {
+  display: flex;
+  align-items: stretch;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.tabs-scroll::-webkit-scrollbar {
+  height: 3px;
+}
+
+.editor-tab {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 35px;
+  padding: 0 10px 0 12px;
+  background: var(--bg-tab-inactive);
+  color: var(--fg-tab-inactive);
+  border-right: 1px solid var(--border);
+  cursor: pointer;
+  white-space: nowrap;
+  position: relative;
+  font-size: 13px;
+  flex-shrink: 0;
+  max-width: 220px;
+}
+
+.editor-tab:hover {
+  background: var(--bg-tab-hover);
+}
+
+.editor-tab.active {
+  background: var(--bg-tab-active);
+  color: var(--fg-tab-active);
+}
+
+.editor-group.active .editor-tab.active::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: var(--accent);
+}
+
+.editor-tab.pinned .tab-pin-icon {
+  opacity: 0.9;
+}
+
+.tab-icon {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.tab-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tab-label.git-modified {
+  color: var(--git-modified);
+}
+
+.tab-label.git-untracked {
+  color: var(--git-untracked);
+}
+
+.tab-label.has-error {
+  color: var(--fg-error);
+}
+
+.tab-close-wrap {
+  width: 18px;
+  height: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  flex-shrink: 0;
+}
+
+.tab-close-wrap:hover {
+  background: var(--bg-hover);
+}
+
+.tab-dirty-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  display: none;
+}
+
+.tab-close-x {
+  font-size: 13px;
+  line-height: 1;
+  opacity: 0;
+}
+
+.editor-tab:hover .tab-close-x,
+.editor-tab.active .tab-close-x {
+  opacity: 0.85;
+}
+
+.editor-tab.dirty .tab-dirty-dot {
+  display: block;
+}
+.editor-tab.dirty .tab-close-x {
+  display: none;
+}
+.editor-tab.dirty .tab-close-wrap:hover .tab-dirty-dot {
+  display: none;
+}
+.editor-tab.dirty .tab-close-wrap:hover .tab-close-x {
+  display: block;
+  opacity: 1;
+}
+
+.editor-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 6px;
+  background: var(--bg-tab-bar);
+  flex-shrink: 0;
+}
+
+/* Breadcrumbs */
+.breadcrumbs-bar {
+  height: 22px;
+  min-height: 22px;
+  background: var(--bg-editor);
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--fg-muted);
+  border-bottom: 1px solid var(--border-subtle);
+  overflow: hidden;
+}
+
+.breadcrumb-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  padding: 1px 4px;
+  border-radius: 3px;
+  white-space: nowrap;
+}
+
+.breadcrumb-item:hover {
+  color: var(--fg-editor);
+  background: var(--bg-hover);
+}
+
+.breadcrumb-sep {
+  opacity: 0.5;
+  font-size: 11px;
+}
+
+/* Editor Host */
+.editor-host {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  overflow: hidden;
+  background: var(--bg-editor);
+}
+
+.monaco-container {
+  position: absolute;
+  inset: 0;
+  user-select: text;
+}
+
+.custom-view-container {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  background: var(--bg-editor);
+  user-select: text;
+}
+
+.empty-editor-watermark {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: var(--fg-muted);
+  gap: 18px;
+}
+
+/* ==========================================================================
+   Bottom Panel
+   ========================================================================== */
+.panel {
+  height: 230px;
+  min-height: 110px;
+  max-height: 80vh;
+  background: var(--bg-panel);
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.panel.maximized {
+  height: calc(100% - 35px) !important;
+  max-height: 100%;
+}
+
+.panel-header {
+  height: 35px;
+  min-height: 35px;
+  padding: 0 8px 0 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1px solid var(--border-subtle);
+  overflow: hidden;
+}
+
+.panel-tabs {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 100%;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.panel-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.panel-tab {
+  height: 100%;
+  border: none;
+  background: transparent;
+  color: var(--fg-muted);
+  font-family: var(--vscode-font-ui);
+  font-size: 11px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.35px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  position: relative;
+  padding: 0 2px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.panel-tab:hover {
+  color: var(--fg-editor);
+}
+
+.panel-tab.active {
+  color: var(--fg-editor);
+}
+
+.panel-tab.active::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: var(--accent);
+}
+
+.panel-tab-badge {
+  font-size: 10px;
+  padding: 1px 5px;
+  border-radius: 8px;
+  background: var(--bg-input);
+  color: var(--fg-editor);
+}
+
+.panel-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.panel-content {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ==========================================================================
+   Status Bar (22px)
+   ========================================================================== */
+.statusbar {
+  height: 22px;
+  min-height: 22px;
+  background: var(--bg-statusbar);
+  color: var(--fg-statusbar);
+  border-top: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  z-index: 60;
+}
+
+.statusbar.debugging {
+  background: var(--bg-statusbar-debug);
+  color: var(--fg-statusbar-debug);
+}
+
+.statusbar-left,
+.statusbar-center,
+.statusbar-right {
+  display: flex;
+  align-items: stretch;
+  height: 100%;
+}
+
+.statusbar-item {
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-family: var(--vscode-font-ui);
+  font-size: 12px;
+  padding: 0 7px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+  height: 100%;
+}
+
+.statusbar-item:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+[data-theme="light-modern"] .statusbar-item:hover {
+  background: rgba(0, 0, 0, 0.08);
+}
+
+.statusbar-remote {
+  background: var(--bg-statusbar-remote);
+  color: var(--fg-statusbar-remote);
+  padding: 0 10px;
+}
+
+.statusbar-remote:hover {
+  filter: brightness(1.1);
+  background: var(--bg-statusbar-remote);
+}
+
+/* Shared Icon Button */
+.icon-btn {
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  flex-shrink: 0;
+}
+
+.icon-btn:hover {
+  background: var(--bg-hover);
+}
+
+.icon-btn.active {
+  background: var(--bg-list-active);
+  color: var(--fg-list-active);
+}
+
+/* Drop Overlay */
+.drop-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 120, 212, 0.18);
+  border: 2px dashed var(--accent);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 80;
+  pointer-events: none;
+}
+
+.drop-overlay-box {
+  background: var(--bg-menu);
+  border: 1px solid var(--accent);
+  padding: 16px 26px;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  box-shadow: var(--shadow-overlay);
+}
