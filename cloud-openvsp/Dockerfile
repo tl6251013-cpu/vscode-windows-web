@@ -105,7 +105,8 @@ COPY --from=builder /opt/suave /opt/suave
 COPY --from=builder /opt/vsp-bin/ /usr/local/bin/
 
 RUN pip install --no-cache-dir "setuptools<81" plotly
-COPY sitecustomize.py /opt/venv/lib/python3.12/site-packages/sitecustomize.py
+COPY sitecustomize.py /opt/venv/lib/python3.12/site-packages/suave_compat.py
+RUN echo "import suave_compat" > /opt/venv/lib/python3.12/site-packages/suave_compat.pth
 
 WORKDIR /app
 COPY suave_bridge.py /app/suave_bridge.py
