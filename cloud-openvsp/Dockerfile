@@ -93,6 +93,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     python3 \
+    libpython3.12 \
     libxml2 \
     libcminpack1 \
     libjpeg8 \
@@ -104,6 +105,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY --from=builder /opt/venv /opt/venv
 COPY --from=builder /opt/suave /opt/suave
 COPY --from=builder /opt/vsp-bin/ /usr/local/bin/
+
+RUN pip install --no-cache-dir "setuptools<81" plotly
 
 WORKDIR /app
 COPY suave_bridge.py /app/suave_bridge.py
