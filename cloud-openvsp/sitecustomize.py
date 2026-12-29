@@ -28,5 +28,10 @@ try:
         _si.simps = _si.simpson
     if not hasattr(_si, "trapz") and hasattr(_si, "trapezoid"):
         _si.trapz = _si.trapezoid
+    import scipy.misc as _sm
+    if not hasattr(_sm, "derivative"):
+        def _derivative(func, x0, dx=1.0, n=1, args=(), order=3):
+            return (func(x0 + dx, *args) - func(x0 - dx, *args)) / (2.0 * dx)
+        _sm.derivative = _derivative
 except Exception:
     pass

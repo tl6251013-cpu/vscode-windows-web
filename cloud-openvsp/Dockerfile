@@ -32,7 +32,7 @@ RUN python3 -m venv /opt/venv
 ENV PATH="/opt/venv/bin:${PATH}"
 
 RUN pip install --no-cache-dir --upgrade pip setuptools wheel && \
-    pip install --no-cache-dir "numpy<2" scipy matplotlib scikit-learn
+    pip install --no-cache-dir "numpy==1.26.4" "scipy==1.13.1" "matplotlib==3.8.4" "scikit-learn==1.4.2"
 
 # Compile Official NASA OpenVSP 3.57.1 C++ Headless (Python API `openvsp`/`vsp` + `vspaero`)
 ARG OPENVSP_TAG=OpenVSP_3.57.1
