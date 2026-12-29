@@ -1,0 +1,464 @@
+// Genuine SUAVE 2.5.2 Runtime Engine
+// Mode 1 (Default — Works on ANY computer & ANY Wi-Fi): Pyodide WebAssembly (CPython 3.12 + NumPy 1.26 + SciPy 1.13 + Matplotlib + scikit-learn) + exact official suavecode/SUAVE@2.5.2
+// Mode 2 (Optional Native/Remote): Connects to server/suave_bridge.py (local conda suave252 or remote HTTPS tunnel with Bearer token)
+
+import { vfs } from "./vfs.js";
+import { state } from "./state.js";
+
+const PYODIDE_CDN = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/";
+const SUAVE_ZIP_URL = "assets/suave-2.5.2.zip";
+const SUAVE_INDEX_URL = "assets/suave-2.5.2-index.json";
+const BRIDGE_STORAGE_KEY = "vscode_win_suave_bridge_v1";
+
+let pyodideInstance = null;
+let pyodideLoadingPromise = null;
+let suaveIndexCache = null;
+let suaveZipBytesCache = null;
+
+export const suaveStatus = {
+  mode: "pyodide", // "pyodide" | "bridge"
+  ready: false,
+  loading: false,
+  loadingText: "",
+  bridgeUrl: "",
+  bridgeToken: "",
+  bridgeInfo: null,
+  version: "2.5.2",
+  commit: "6554d2b",
+  fileCount: 890
+};
+
+function loadSavedBridge() {
+  try {
+    const raw = localStorage.getItem(BRIDGE_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      suaveStatus.bridgeUrl = parsed.bridgeUrl || "";
+      suaveStatus.bridgeToken = parsed.bridgeToken || "";
+    }
+  } catch (_) {}
+}
+loadSavedBridge();
+
+function notifyStatusChange() {
+  state.emit("suave-status", { ...suaveStatus });
+}
+
+function loadScriptOnce(url) {
+  return new Promise((resolve, reject) => {
+    if (window.loadPyodide) return resolve();
+    const s = document.createElement("script");
+    s.src = url;
+    s.onload = () => resolve();
+    s.onerror = () => reject(new Error(`Failed to load Pyodide from ${url}`));
+    document.head.appendChild(s);
+  });
+}
+
+export async function getSuaveIndex() {
+  if (suaveIndexCache) return suaveIndexCache;
+  const resp = await fetch(SUAVE_INDEX_URL);
+  if (!resp.ok) throw new Error(`Cannot fetch ${SUAVE_INDEX_URL} (${resp.status})`);
+  suaveIndexCache = await resp.json();
+  suaveStatus.fileCount = suaveIndexCache.fileCount || suaveIndexCache.files?.length || 890;
+  return suaveIndexCache;
+}
+
+async function getSuaveZipBytes() {
+  if (suaveZipBytesCache) return suaveZipBytesCache;
+  const resp = await fetch(SUAVE_ZIP_URL);
+  if (!resp.ok) throw new Error(`Cannot fetch ${SUAVE_ZIP_URL} (${resp.status})`);
+  suaveZipBytesCache = new Uint8Array(await resp.arrayBuffer());
+  return suaveZipBytesCache;
+}
+
+// Read any official file directly from assets/suave-2.5.2.zip (works even before Pyodide loads!)
+export async function readOfficialSuaveFile(relPath) {
+  // If Pyodide already extracted /workspace, read directly from FS
+  if (pyodideInstance) {
+    try {
+      const data = pyodideInstance.FS.readFile(`/workspace/${relPath}`, { encoding: "utf8" });
+      return data;
+    } catch (_) {}
+  }
+  // Otherwise unpack single entry from zip in pure JS using native DecompressionStream
+  const bytes = await getSuaveZipBytes();
+  return await extractTextFromZip(bytes, relPath);
+}
+
+// Lightweight ZIP single-file extractor (supports Store=0 and Deflate=8 via browser DecompressionStream)
+async function extractTextFromZip(bytes, targetName) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const decoder = new TextDecoder("utf-8");
+
+  // Locate End of Central Directory (EOCD)
+  let eocdOffset = -1;
+  for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65557); i--) {
+    if (view.getUint32(i, true) === 0x06054b50) {
+      eocdOffset = i;
+      break;
+    }
+  }
+  if (eocdOffset === -1) throw new Error("Invalid ZIP archive");
+
+  const cdCount = view.getUint16(eocdOffset + 10, true);
+  let cdPos = view.getUint32(eocdOffset + 16, true);
+
+  for (let i = 0; i < cdCount; i++) {
+    if (view.getUint32(cdPos, true) !== 0x02014b50) break;
+    const method = view.getUint16(cdPos + 10, true);
+    const compSize = view.getUint32(cdPos + 20, true);
+    const nameLen = view.getUint16(cdPos + 28, true);
+    const extraLen = view.getUint16(cdPos + 30, true);
+    const commentLen = view.getUint16(cdPos + 32, true);
+    const localHeaderOff = view.getUint32(cdPos + 42, true);
+    const name = decoder.decode(bytes.subarray(cdPos + 46, cdPos + 46 + nameLen));
+
+    if (name === targetName) {
+      const lNameLen = view.getUint16(localHeaderOff + 26, true);
+      const lExtraLen = view.getUint16(localHeaderOff + 28, true);
+      const dataStart = localHeaderOff + 30 + lNameLen + lExtraLen;
+      const slice = bytes.subarray(dataStart, dataStart + compSize);
+      if (method === 0) return decoder.decode(slice);
+      if (method === 8) {
+        const ds = new DecompressionStream("deflate-raw");
+        const stream = new Blob([slice]).stream().pipeThrough(ds);
+        const ab = await new Response(stream).arrayBuffer();
+        return decoder.decode(ab);
+      }
+      throw new Error(`Unsupported ZIP method ${method}`);
+    }
+    cdPos += 46 + nameLen + extraLen + commentLen;
+  }
+  throw new Error(`File '${targetName}' not found in SUAVE 2.5.2 archive`);
+}
+
+// Non-invasive Python runtime bootstrap (NEVER modifies a single formula in SUAVE 2.5.2!)
+const PYTHON_COMPAT_BOOTSTRAP = `
+import sys, os, types, collections, collections.abc, warnings
+warnings.filterwarnings("ignore")
+
+# 1. Python 3.10+ collections.abc compatibility aliases
+for _attr in ("Iterable", "Iterator", "Mapping", "MutableMapping", "Sequence", "MutableSequence", "Callable", "Set", "MutableSet"):
+    if not hasattr(collections, _attr) and hasattr(collections.abc, _attr):
+        setattr(collections, _attr, getattr(collections.abc, _attr))
+
+# 2. NumPy 1.24+ / 2.0 scalar & trapz aliases (SUAVE 2.5.2 Noise/Propeller modules)
+import numpy as np
+for _k, _v in (("float", float), ("int", int), ("bool", bool), ("complex", complex), ("object", object)):
+    if not hasattr(np, _k):
+        setattr(np, _k, _v)
+if not hasattr(np, "trapz") and hasattr(np, "trapezoid"):
+    np.trapz = np.trapezoid
+
+# 3. SciPy 1.14+ integrate aliases (SUAVE 2.5.2 Lithium_Ion battery modules)
+import scipy.integrate
+if not hasattr(scipy.integrate, "cumtrapz") and hasattr(scipy.integrate, "cumulative_trapezoid"):
+    scipy.integrate.cumtrapz = scipy.integrate.cumulative_trapezoid
+if not hasattr(scipy.integrate, "simps") and hasattr(scipy.integrate, "simpson"):
+    scipy.integrate.simps = scipy.integrate.simpson
+if not hasattr(scipy.integrate, "trapz") and hasattr(scipy.integrate, "trapezoid"):
+    scipy.integrate.trapz = scipy.integrate.trapezoid
+
+# 4. Complete pkg_resources fallback for SUAVE.Plugins.pint (Python 3.12+ without setuptools)
+if "pkg_resources" not in sys.modules:
+    try:
+        import pkg_resources
+    except ImportError:
+        import importlib
+        _pr = types.ModuleType("pkg_resources")
+        def _get_dist(name):
+            raise Exception("not installed")
+        def _resource_filename(pkg_name, resource_name):
+            mod = sys.modules.get(pkg_name) or importlib.import_module(pkg_name)
+            base = os.path.dirname(os.path.abspath(getattr(mod, "__file__", "")))
+            return os.path.join(base, resource_name)
+        def _resource_stream(pkg_name, resource_name):
+            return open(_resource_filename(pkg_name, resource_name), "rb")
+        def _resource_string(pkg_name, resource_name):
+            with open(_resource_filename(pkg_name, resource_name), "rb") as _f:
+                return _f.read()
+        def _resource_exists(pkg_name, resource_name):
+            return os.path.exists(_resource_filename(pkg_name, resource_name))
+        _pr.get_distribution = _get_dist
+        _pr.resource_filename = _resource_filename
+        _pr.resource_stream = _resource_stream
+        _pr.resource_string = _resource_string
+        _pr.resource_exists = _resource_exists
+        sys.modules["pkg_resources"] = _pr
+
+# 5. Minimal plotly fallback so SUAVE.Plots.Performance.Mission_Plots imports cleanly
+if "plotly" not in sys.modules:
+    try:
+        import plotly.graph_objects
+    except ImportError:
+        _pl = types.ModuleType("plotly")
+        _go = types.ModuleType("plotly.graph_objects")
+        class _DummyPlotlyObj:
+            def __init__(self, *a, **kw): pass
+            def __getattr__(self, n): return _DummyPlotlyObj
+            def __call__(self, *a, **kw): return self
+        _go.Figure = _DummyPlotlyObj
+        _go.Scatter = _DummyPlotlyObj
+        _go.Scatter3d = _DummyPlotlyObj
+        _go.Mesh3d = _DummyPlotlyObj
+        _go.Surface = _DummyPlotlyObj
+        _go.Layout = _DummyPlotlyObj
+        _pl.graph_objects = _go
+        sys.modules["plotly"] = _pl
+        sys.modules["plotly.graph_objects"] = _go
+
+# 6. Matplotlib Agg backend + Automatic High-DPI Figure Capture for VS Code Plot Viewer
+import io, base64
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+
+__suave_captured_plots__ = []
+
+def __capture_open_figures__():
+    for fignum in list(plt.get_fignums()):
+        fig = plt.figure(fignum)
+        buf = io.BytesIO()
+        title = ""
+        if getattr(fig, "_suptitle", None):
+            title = fig._suptitle.get_text()
+        if not title and fig.axes:
+            title = fig.axes[0].get_title() or f"Figure {fignum}"
+        if not title:
+            title = f"Figure {fignum}"
+        fig.savefig(buf, format="png", dpi=130, bbox_inches="tight", facecolor="white")
+        buf.seek(0)
+        b64 = base64.b64encode(buf.read()).decode("ascii")
+        __suave_captured_plots__.append({"title": title, "dataUrl": "data:image/png;base64," + b64})
+        plt.close(fig)
+
+def __patched_show__(*args, **kwargs):
+    __capture_open_figures__()
+
+plt.show = __patched_show__
+
+# Ensure /workspace and /workspace/Vehicles are on sys.path
+for _p in ("/workspace", "/workspace/Vehicles"):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+`;
+
+export async function ensurePyodideSuave(onProgress = () => {}) {
+  if (pyodideInstance) return pyodideInstance;
+  if (pyodideLoadingPromise) return pyodideLoadingPromise;
+
+  suaveStatus.loading = true;
+  const setStage = (txt) => {
+    suaveStatus.loadingText = txt;
+    notifyStatusChange();
+    onProgress(txt);
+    state.appendOutput("SUAVE 2.5.2", txt);
+  };
+
+  pyodideLoadingPromise = (async () => {
+    try {
+      setStage("Loading Python 3.12 WebAssembly runtime (Pyodide)...");
+      await loadScriptOnce(`${PYODIDE_CDN}pyodide.js`);
+
+      const pyodide = await window.loadPyodide({ indexURL: PYODIDE_CDN });
+
+      setStage("Loading scientific stack: NumPy, SciPy, Matplotlib, scikit-learn...");
+      await pyodide.loadPackage(["numpy", "scipy", "matplotlib", "scikit-learn"]);
+
+      setStage("Downloading & unpacking official suavecode/SUAVE 2.5.2 (890 files)...");
+      const zipBytes = await getSuaveZipBytes();
+      pyodide.FS.mkdirTree("/workspace");
+      pyodide.FS.writeFile("/tmp/suave-2.5.2.zip", zipBytes);
+
+      await pyodide.runPythonAsync(`
+import zipfile, os
+os.makedirs("/workspace", exist_ok=True)
+with zipfile.ZipFile("/tmp/suave-2.5.2.zip", "r") as zf:
+    zf.extractall("/workspace")
+os.remove("/tmp/suave-2.5.2.zip")
+`);
+
+      setStage("Initializing official SUAVE 2.5.2 compatibility layer & verifying package...");
+      await pyodide.runPythonAsync(PYTHON_COMPAT_BOOTSTRAP);
+      const ver = await pyodide.runPythonAsync(`
+import SUAVE
+SUAVE.__version__
+`);
+
+      pyodideInstance = pyodide;
+      suaveStatus.ready = true;
+      suaveStatus.loading = false;
+      suaveStatus.loadingText = "";
+      suaveStatus.version = String(ver);
+      setStage(`Official SUAVE ${ver} ready (in-browser WebAssembly — works on all networks).`);
+      notifyStatusChange();
+      return pyodide;
+    } catch (err) {
+      suaveStatus.loading = false;
+      suaveStatus.loadingText = "";
+      pyodideLoadingPromise = null;
+      notifyStatusChange();
+      throw err;
+    }
+  })();
+
+  return pyodideLoadingPromise;
+}
+
+// Sync all VS Code VFS files into Pyodide /workspace before execution
+function syncVfsToPyodide(pyodide) {
+  const beforeSet = new Set();
+  for (const [relPath, content] of Object.entries(vfs.files)) {
+    const full = `/workspace/${relPath}`;
+    const dir = full.slice(0, full.lastIndexOf("/"));
+    pyodide.FS.mkdirTree(dir);
+    pyodide.FS.writeFile(full, content, { encoding: "utf8" });
+    beforeSet.add(relPath);
+  }
+  return beforeSet;
+}
+
+// Execute Python / SUAVE 2.5.2 script via active engine (Pyodide WASM or Remote/Local Bridge)
+export async function runPythonWithSuave({ scriptPath = null, code = null, onStdout = () => {}, onStderr = () => {}, onProgress = () => {} }) {
+  if (suaveStatus.mode === "bridge" && suaveStatus.bridgeUrl) {
+    return await runViaBridge({ scriptPath, code, onStdout, onStderr, onProgress });
+  }
+  return await runViaPyodide({ scriptPath, code, onStdout, onStderr, onProgress });
+}
+
+async function runViaPyodide({ scriptPath, code, onStdout, onStderr, onProgress }) {
+  const pyodide = await ensurePyodideSuave(onProgress);
+  syncVfsToPyodide(pyodide);
+
+  const sourceCode = code !== null ? code : (vfs.readFile(scriptPath) ?? "");
+  const runCwd = scriptPath && scriptPath.includes("/")
+    ? `/workspace/${scriptPath.slice(0, scriptPath.lastIndexOf("/"))}`
+    : "/workspace";
+  const fileName = scriptPath ? `/workspace/${scriptPath}` : "/workspace/<stdin>.py";
+
+  let stdoutBuf = "";
+  let stderrBuf = "";
+
+  pyodide.setStdout({
+    batched: (msg) => {
+      stdoutBuf += msg + "\n";
+      onStdout(msg);
+    }
+  });
+  pyodide.setStderr({
+    batched: (msg) => {
+      stderrBuf += msg + "\n";
+      onStderr(msg);
+    }
+  });
+
+  const t0 = performance.now();
+  let exitCode = 0;
+
+  try {
+    pyodide.globals.set("__vscode_run_code__", sourceCode);
+    pyodide.globals.set("__vscode_run_file__", fileName);
+    pyodide.globals.set("__vscode_run_cwd__", runCwd);
+
+    await pyodide.runPythonAsync(`
+import os, sys, traceback
+__suave_captured_plots__.clear()
+os.chdir(__vscode_run_cwd__)
+for _p in (__vscode_run_cwd__, "/workspace", "/workspace/Vehicles"):
+    if _p not in sys.path:
+        sys.path.insert(0, _p)
+
+__exec_globals__ = {
+    "__name__": "__main__",
+    "__file__": __vscode_run_file__,
+}
+try:
+    exec(compile(__vscode_run_code__, __vscode_run_file__, "exec"), __exec_globals__)
+    __capture_open_figures__()
+except SystemExit as _se:
+    if _se.code not in (None, 0):
+        raise
+`);
+  } catch (err) {
+    exitCode = 1;
+    const msg = err?.message || String(err);
+    stderrBuf += msg + "\n";
+    onStderr(msg);
+  }
+
+  let plots = [];
+  try {
+    const rawPlots = pyodide.runPython(`
+import json
+json.dumps(__suave_captured_plots__)
+`);
+    plots = JSON.parse(rawPlots || "[]");
+  } catch (_) {}
+
+  const elapsedMs = performance.now() - t0;
+  return { exitCode, stdout: stdoutBuf, stderr: stderrBuf, plots, elapsedMs, engine: "SUAVE 2.5.2 (WebAssembly)" };
+}
+
+// Connect & test a Native Local/Remote SUAVE Bridge Server (server/suave_bridge.py)
+export async function connectSuaveBridge(url, token) {
+  const cleanUrl = url.trim().replace(/\/+$/, "");
+  const headers = token ? { Authorization: `Bearer ${token.trim()}` } : {};
+  const resp = await fetch(`${cleanUrl}/api/health`, { headers });
+  if (!resp.ok) {
+    throw new Error(`Bridge returned HTTP ${resp.status} (check URL and token)`);
+  }
+  const info = await resp.json();
+  suaveStatus.mode = "bridge";
+  suaveStatus.bridgeUrl = cleanUrl;
+  suaveStatus.bridgeToken = token.trim();
+  suaveStatus.bridgeInfo = info;
+  suaveStatus.ready = true;
+  try {
+    localStorage.setItem(BRIDGE_STORAGE_KEY, JSON.stringify({ bridgeUrl: cleanUrl, bridgeToken: token.trim() }));
+  } catch (_) {}
+  notifyStatusChange();
+  state.appendOutput("SUAVE 2.5.2", `Connected to Native Bridge at ${cleanUrl} (Python ${info.python}, SUAVE ${info.suave_version}).`);
+  return info;
+}
+
+export function disconnectSuaveBridge() {
+  suaveStatus.mode = "pyodide";
+  suaveStatus.bridgeInfo = null;
+  suaveStatus.ready = Boolean(pyodideInstance);
+  notifyStatusChange();
+  state.appendOutput("SUAVE 2.5.2", "Switched back to built-in WebAssembly SUAVE 2.5.2 engine.");
+}
+
+async function runViaBridge({ scriptPath, code, onStdout, onStderr, onProgress }) {
+  onProgress(`Sending job to Native SUAVE Bridge (${suaveStatus.bridgeUrl})...`);
+  const t0 = performance.now();
+  const headers = {
+    "Content-Type": "application/json",
+    ...(suaveStatus.bridgeToken ? { Authorization: `Bearer ${suaveStatus.bridgeToken}` } : {})
+  };
+  const resp = await fetch(`${suaveStatus.bridgeUrl}/api/run`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      scriptPath,
+      code: code !== null ? code : (vfs.readFile(scriptPath) ?? ""),
+      files: vfs.files
+    })
+  });
+  if (!resp.ok) {
+    const txt = await resp.text();
+    throw new Error(`Bridge error (${resp.status}): ${txt}`);
+  }
+  const data = await resp.json();
+  if (data.stdout) data.stdout.split(/\r?\n/).forEach(l => onStdout(l));
+  if (data.stderr) data.stderr.split(/\r?\n/).filter(Boolean).forEach(l => onStderr(l));
+  return {
+    exitCode: data.exitCode ?? 0,
+    stdout: data.stdout || "",
+    stderr: data.stderr || "",
+    plots: data.plots || [],
+    elapsedMs: data.elapsedMs ?? (performance.now() - t0),
+    engine: `SUAVE ${data.suaveVersion || "2.5.2"} (Native Bridge)`
+  };
+}

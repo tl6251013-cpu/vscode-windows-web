@@ -1,18 +1,24 @@
-# Visual Studio Code — Windows Web Edition
+# Visual Studio Code — Windows Web Edition + Official SUAVE 2.5.2
 
-A full-featured web replica of **Visual Studio Code for Windows**, built with zero-build-step Vanilla ES Modules and the official **Monaco Editor** core.
+A full-featured web replica of **Visual Studio Code for Windows** with **official Stanford SUAVE 2.5.2** (`suavecode/SUAVE` tag `2.5.2`, commit `6554d2b3d1e7c2f1d4ba572aec99e1fd69d34a93`) integrated directly into the browser — **runs on every computer and any Wi-Fi network** without local installation!
 
-## Live Demo
+## Live Web IDE (Works on Any Computer / Wi-Fi)
 👉 **https://tl6251013-cpu.github.io/vscode-windows-web/**
 
-## Features
-- **Windows Custom Title Bar & Menus**: Full `File`, `Edit`, `Selection`, `View`, `Go`, `Run`, `Terminal`, `Help` menus, Command Center, layout controls, and Windows Minimize/Maximize/Close controls.
-- **Monaco Editor Core**: Syntax highlighting for 20+ languages, IntelliSense, live diagnostics (Problems panel), Minimap, Breadcrumbs, Split Editor (`Ctrl+\`), Diff Editor, and built-in code formatter (`Shift+Alt+F`).
-- **Explorer, Search & Replace, Git Source Control, Run & Debug, Extensions**:
-  - Local file/folder import, drag-and-drop upload, ZIP workspace export, Outline, Timeline snapshots.
-  - Full-text Search & Replace with Regex, Match Case, Whole Word, and file filters.
-  - In-memory Git engine (stage, unstage, commit, branch switch/create, stash, discard, Monaco Diff view).
-  - Step-through JavaScript Debugger with gutter breakpoints (`F9`), `F5`/`F10`/`Shift+F5`, Variables, Watch, and Call Stack.
-  - Extensions Marketplace including working Color Themes, Prettier, Live Server, and Vietnamese Language Pack.
-- **Integrated Windows Terminal**: Multi-session **PowerShell**, **Command Prompt (`cmd.exe`)**, and **Git Bash** with real virtual filesystem commands, `node`, `git`, `npm`, `code`, tab autocomplete, and command history.
-- **Built-in Tools**: Settings UI (`Ctrl+,`), Keyboard Shortcuts (`Ctrl+K Ctrl+S`), Command Palette (`Ctrl+Shift+P` / `F1`), Live Markdown Preview (`Ctrl+K V`), Simple Browser / Live Server (`Go Live`), Zen Mode (`Ctrl+K Z`), and 11 Color Themes (`Ctrl+K Ctrl+T`).
+## Official SUAVE 2.5.2 Aerospace Integration
+- **100% Exact Official Source Code & Formulas**: Bundles all **890 unmodified files** from `suavecode/SUAVE@2.5.2` (`trunk/SUAVE` + `regression/scripts/Vehicles` & Airfoils) in `assets/suave-2.5.2.zip`.
+- **In-Browser SUAVE 2.5.2 Runtime (Default — Works Across All Wi-Fi Networks)**: Powered by Pyodide WebAssembly (Python 3.12 + NumPy 1.26.4 + SciPy 1.13.1 + Matplotlib + scikit-learn). Press **F5** on any `.py` file or run `python suave_projects/mission_B737.py` in the integrated Windows Terminal!
+- **SUAVE Plots Viewer**: Automatically captures high-DPI Matplotlib charts (`plot_altitude_sfc_weight`, `plot_flight_conditions`, `plot_aerodynamic_coefficients`, `plot_drag_components`, etc.) into a split VS Code viewer tab with PNG download.
+- **890-File Official SUAVE 2.5.2 Source Browser**: Search and inspect every official SUAVE 2.5.2 formula file directly in Monaco Editor from Explorer (`SUAVE 2.5.2 SOURCE (890)`).
+- **Optional Native / Remote Bridge (`server/suave_bridge.py`)**: Connect your local Conda `suave252` environment (locally or across Wi-Fi via Cloudflare Tunnel with Bearer Token security) from the Status Bar (`✈ SUAVE 2.5.2`).
+
+## Running the Optional Native Bridge Server
+```bash
+conda activate suave252
+python server/suave_bridge.py --port 8765
+```
+To share your local Conda `suave252` machine across other Wi-Fi networks:
+```bash
+cloudflared tunnel --url http://127.0.0.1:8765
+```
+Then click **✈ SUAVE 2.5.2** on the VS Code Status Bar → **Connect Native / Remote SUAVE Bridge...** and paste the URL + Auth Token.

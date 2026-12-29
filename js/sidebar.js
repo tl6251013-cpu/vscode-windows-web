@@ -6,10 +6,13 @@ import { state } from "./state.js";
 import { WORKSPACE_NAME } from "./defaultWorkspace.js";
 import { ICONS, getFileIcon } from "./icons.js";
 import { showMenu, showPrompt, showModal, escapeHtml } from "./menus.js";
-import { openFile, openDiffTab, revealLine, extractSymbols, getFileBufferContent, setFileBufferContent } from "./editor.js";
+import { openFile, openDiffTab, revealLine, extractSymbols, getFileBufferContent, setFileBufferContent, openOfficialSuaveSourceTab } from "./editor.js";
+import { getSuaveIndex } from "./suaveRuntime.js";
 
 let runCmd = () => {};
-const collapsedSections = new Set(["open-editors", "timeline"]);
+const collapsedSections = new Set(["open-editors", "timeline", "suave-library"]);
+let suaveLibFilter = "";
+let suaveIndexLoaded = null;
 
 // Search state
 const searchState = {
@@ -302,6 +305,78 @@ function renderExplorerView(container, headerActions) {
   treeSection.style.flex = "1";
   treeSection.style.minHeight = "120px";
   container.appendChild(treeSection);
+
+  // OFFICIAL SUAVE 2.5.2 LIBRARY SOURCE BROWSER (890 unmodified GitHub files)
+  container.appendChild(createCollapsibleSection(
+    "suave-library",
+    "SUAVE 2.5.2 SOURCE (890)",
+    [],
+    (body) => {
+      const wrap = document.createElement("div");
+      wrap.style.padding = "6px 8px";
+      wrap.innerHTML = `<input id="suave-lib-filter" class="vscode-input" placeholder="Search SUAVE 2.5.2 formulas (e.g. Boeing_737, Fidelity_Zero, parasite_drag)..." value="${escapeHtml(suaveLibFilter)}" />`;
+      const listWrap = document.createElement("div");
+      listWrap.style.cssText = "max-height:220px;overflow-y:auto;";
+      body.append(wrap, listWrap);
+
+      const renderMatches = (indexObj) => {
+        const q = suaveLibFilter.trim().toLowerCase();
+        const files = indexObj.files || [];
+        const matched = q
+          ? files.filter(f => f.toLowerCase().includes(q)).slice(0, 60)
+          : [
+              "SUAVE/version.py",
+              "SUAVE/Vehicle.py",
+              "SUAVE/Core/Units.py",
+              "SUAVE/Analyses/Aerodynamics/Fidelity_Zero.py",
+              "SUAVE/Analyses/Atmospheric/US_Standard_1976.py",
+              "SUAVE/Analyses/Weights/Weights_Transport.py",
+              "SUAVE/Methods/Aerodynamics/Common/Fidelity_Zero/Drag/parasite_drag_wing.py",
+              "SUAVE/Methods/Propulsion/turbofan_sizing.py",
+              "Vehicles/Boeing_737.py",
+              "Vehicles/Cessna_172.py",
+              "Vehicles/Solar_UAV.py",
+              "Vehicles/Electric_Multicopter.py"
+            ];
+        listWrap.innerHTML = "";
+        if (!matched.length) {
+          listWrap.innerHTML = `<div class="pane-empty-hint">No matching SUAVE 2.5.2 source files.</div>`;
+          return;
+        }
+        for (const rel of matched) {
+          const row = document.createElement("div");
+          row.className = "tree-row";
+          row.style.paddingLeft = "10px";
+          row.title = `suavecode/SUAVE@2.5.2 — ${rel}`;
+          row.innerHTML = `
+            <span class="tree-icon">${getFileIcon(rel)}</span>
+            <span class="tree-label">${escapeHtml(rel.split("/").pop())}</span>
+            <span style="color:var(--fg-muted);font-size:10.5px;overflow:hidden;text-overflow:ellipsis;max-width:100px;">${escapeHtml(rel.split("/").slice(0, -1).join("/"))}</span>
+          `;
+          row.onclick = () => openOfficialSuaveSourceTab(rel);
+          listWrap.appendChild(row);
+        }
+      };
+
+      const inp = wrap.querySelector("#suave-lib-filter");
+      inp.oninput = () => {
+        suaveLibFilter = inp.value;
+        if (suaveIndexLoaded) renderMatches(suaveIndexLoaded);
+      };
+
+      if (suaveIndexLoaded) {
+        renderMatches(suaveIndexLoaded);
+      } else {
+        listWrap.innerHTML = `<div class="pane-empty-hint">Loading official SUAVE 2.5.2 index...</div>`;
+        getSuaveIndex().then((idx) => {
+          suaveIndexLoaded = idx;
+          renderMatches(idx);
+        }).catch(() => {
+          listWrap.innerHTML = `<div class="pane-empty-hint">SUAVE 2.5.2 index unavailable.</div>`;
+        });
+      }
+    }
+  ));
 
   // OUTLINE
   container.appendChild(createCollapsibleSection("outline", state.t("OUTLINE"), [], (body) => {
@@ -687,11 +762,13 @@ function renderDebugView(container) {
   const ctrl = document.createElement("div");
   ctrl.className = "debug-controls-box";
   ctrl.innerHTML = `
-    <button class="vscode-btn primary" id="dbg-start-btn" title="Start Debugging (F5)">${ICONS.play}</button>
+    <button class="vscode-btn primary" id="dbg-start-btn" title="Start Debugging / Run (F5)">${ICONS.play}</button>
     <select id="dbg-config-select" class="vscode-select">
-      <option value="active-js"${selectedDebugConfig === "active-js" ? " selected" : ""}>Launch Active JS File (Node.js)</option>
-      <option value="algorithms"${selectedDebugConfig === "algorithms" ? " selected" : ""}>Launch src/algorithms.js</option>
-      <option value="live-html"${selectedDebugConfig === "live-html" ? " selected" : ""}>Launch index.html (Edge/Chrome Preview)</option>
+      <option value="active-js"${selectedDebugConfig === "active-js" ? " selected" : ""}>Run Active File (Python SUAVE / JS)</option>
+      <option value="suave-b737"${selectedDebugConfig === "suave-b737" ? " selected" : ""}>SUAVE 2.5.2: Boeing 737-800 Mission</option>
+      <option value="suave-verify"${selectedDebugConfig === "suave-verify" ? " selected" : ""}>SUAVE 2.5.2: Verify Formulas</option>
+      <option value="algorithms"${selectedDebugConfig === "algorithms" ? " selected" : ""}>Debug src/algorithms.js (Node.js)</option>
+      <option value="live-html"${selectedDebugConfig === "live-html" ? " selected" : ""}>Launch index.html (Live Server)</option>
     </select>
   `;
   const sel = ctrl.querySelector("#dbg-config-select");
@@ -699,6 +776,8 @@ function renderDebugView(container) {
   ctrl.querySelector("#dbg-start-btn").onclick = () => {
     const mode = sel.value;
     if (mode === "live-html") runCmd("liveServer.goLive");
+    else if (mode === "suave-b737") { openFile("suave_projects/mission_B737.py"); setTimeout(() => runCmd("workbench.action.debug.start"), 60); }
+    else if (mode === "suave-verify") { openFile("suave_projects/verify_suave_252.py"); setTimeout(() => runCmd("workbench.action.debug.start"), 60); }
     else if (mode === "algorithms") { openFile("src/algorithms.js"); setTimeout(() => runCmd("workbench.action.debug.start"), 60); }
     else runCmd("workbench.action.debug.start");
   };

@@ -3,8 +3,9 @@
 import { state } from "./state.js";
 import { vfs } from "./vfs.js";
 import { ICONS } from "./icons.js";
-import { getFileBufferContent, openFile, revealLine, openLivePreview } from "./editor.js";
+import { getFileBufferContent, openFile, revealLine, openLivePreview, openSuavePlotsTab } from "./editor.js";
 import { appendDebugConsole } from "./panel.js";
+import { runPythonWithSuave } from "./suaveRuntime.js";
 
 let resumeResolve = null;
 let stepMode = false; // true = pause at every instrumented statement; false = pause only at breakpoints
@@ -160,6 +161,39 @@ export async function startDebugging(withBreakpoints = true) {
 
   if (path.endsWith(".html") || path.endsWith(".htm")) {
     openLivePreview(path);
+    return;
+  }
+
+  // Real Python / SUAVE 2.5.2 execution!
+  if (path.endsWith(".py")) {
+    state.setLayout({ panelVisible: true, activePanelTab: "debug-console" });
+    appendDebugConsole("info", `── Running ${path} with Official SUAVE 2.5.2 ──`);
+    state.debug.active = true;
+    state.emit("debug-state");
+    try {
+      const code = getFileBufferContent(path) ?? vfs.readFile(path) ?? "";
+      const res = await runPythonWithSuave({
+        scriptPath: path,
+        code,
+        onProgress: (msg) => appendDebugConsole("info", `[SUAVE 2.5.2] ${msg}`),
+        onStdout: (line) => appendDebugConsole("log", line),
+        onStderr: (line) => appendDebugConsole("error", line)
+      });
+      if (res.exitCode === 0) {
+        appendDebugConsole("result", `✓ ${res.engine} exited with code 0 (${(res.elapsedMs / 1000).toFixed(2)} s)`);
+      } else {
+        appendDebugConsole("error", `✗ ${res.engine} exited with code ${res.exitCode}`);
+      }
+      if (res.plots && res.plots.length > 0) {
+        appendDebugConsole("info", `Rendered ${res.plots.length} Matplotlib plot(s) in SUAVE Plots Viewer.`);
+        openSuavePlotsTab(res.plots, path.split("/").pop());
+      }
+    } catch (err) {
+      appendDebugConsole("error", `SUAVE Runtime Error: ${err.message}`);
+    } finally {
+      state.debug.active = false;
+      state.emit("debug-state");
+    }
     return;
   }
 

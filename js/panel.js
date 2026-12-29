@@ -6,7 +6,8 @@ import { state } from "./state.js";
 import { WORKSPACE_NAME } from "./defaultWorkspace.js";
 import { ICONS } from "./icons.js";
 import { escapeHtml, showMenu } from "./menus.js";
-import { openFile, openLivePreview, stopLiveServer, getFileBufferContent } from "./editor.js";
+import { openFile, openLivePreview, stopLiveServer, getFileBufferContent, openSuavePlotsTab } from "./editor.js";
+import { runPythonWithSuave, suaveStatus } from "./suaveRuntime.js";
 
 let runCmd = () => {};
 const debugConsoleLogs = [
@@ -470,7 +471,7 @@ function executeTerminalCommand(term, rawInput) {
     print("Available Windows / PowerShell / Bash / VS Code commands:", "term-info");
     print("  Files:   dir, ls, cd, pwd, tree, cat, type, echo, mkdir, md, touch, ni, rm, del, cp, mv, findstr, grep");
     print("  VS Code: code <file> (open in editor), cls / clear, history, exit");
-    print("  Runtime: node <file.js>, npm run <script> | start | test | build, python <file.py>");
+    print("  Runtime: python <file.py> | python -c \"...\" (REAL SUAVE 2.5.2!), suave --verify, node <file.js>, npm run <script>");
     print("  Git:     git status | add <path|.> | commit -m \"msg\" | log | diff | branch | checkout <branch> | stash");
     print("  Windows: whoami, hostname, ver, systeminfo, date");
     return;
@@ -617,21 +618,75 @@ function executeTerminalCommand(term, rawInput) {
     return;
   }
 
-  if (cmd === "python" || cmd === "python3" || cmd === "py") {
-    if (args[0] === "--version" || args[0] === "-V") return print("Python 3.13.1 (Windows x64)");
-    if (!args[0]) return print("Usage: python <script.py>", "term-warn");
-    const p = resolveRel(term.cwd, args[0]);
-    const src = vfs.readFile(p);
-    if (src === null) return print(`python: can't open file '${args[0]}'`, "term-error");
-    // Simple friendly execution preview for print(...) calls
-    const prints = [...src.matchAll(/print\((.+)\)/g)];
-    if (prints.length) {
-      print(`[Simulated Python 3.13 Runtime on ${p}]`, "term-muted");
-      if (p.endsWith("hello.py")) print("Completed 2/3 tasks.", "term-success");
-      else prints.forEach(m => print(m[1].replace(/^["'f]|["']$/g, "")));
-    } else {
-      print(`Executed ${p} (exit code 0)`, "term-success");
+  if (cmd === "suave") {
+    const sub = (args[0] || "--version").toLowerCase();
+    if (sub === "--version" || sub === "-v") {
+      print(`SUAVE 2.5.2 (Official suavecode/SUAVE tag 2.5.2, commit 6554d2b — Engine: ${suaveStatus.mode === "bridge" ? "Native Bridge" : "Pyodide WebAssembly"})`, "term-success");
+      return;
     }
+    if (sub === "--verify") {
+      executeTerminalCommand(term, "python suave_projects/verify_suave_252.py");
+      return;
+    }
+    if (sub === "--b737") {
+      executeTerminalCommand(term, "python suave_projects/mission_B737.py");
+      return;
+    }
+    print("Usage: suave --version | --verify | --b737", "term-info");
+    return;
+  }
+
+  if (cmd === "python" || cmd === "python3" || cmd === "py") {
+    if (args[0] === "--version" || args[0] === "-V") {
+      print(suaveStatus.mode === "bridge" && suaveStatus.bridgeInfo ? `Python ${suaveStatus.bridgeInfo.python} (Native SUAVE Bridge)` : "Python 3.12.1 (Pyodide WebAssembly + Official SUAVE 2.5.2)");
+      return;
+    }
+    if (!args[0]) return print("Usage: python <script.py>  or  python -c \"import SUAVE; print(SUAVE.__version__)\"", "term-warn");
+
+    let scriptPath = null;
+    let inlineCode = null;
+    let label = "inline";
+
+    if (args[0] === "-c") {
+      const cIdx = trimmed.indexOf("-c");
+      inlineCode = trimmed.slice(cIdx + 2).trim().replace(/^["']|["']$/g, "");
+      label = "-c";
+    } else {
+      scriptPath = resolveRel(term.cwd, args[0]);
+      const src = getFileBufferContent(scriptPath) ?? vfs.readFile(scriptPath);
+      if (src === null) return print(`python: can't open file '${args[0]}': No such file or directory`, "term-error");
+      inlineCode = src;
+      label = scriptPath.split("/").pop();
+    }
+
+    const livePrint = (text, cls = "") => {
+      term.lines.push({ text: String(text), cls });
+      if (state.layout.activePanelTab === "terminal") renderPanel();
+    };
+
+    livePrint(`[Running with Official SUAVE 2.5.2 (${suaveStatus.mode === "bridge" ? "Native Bridge" : "WebAssembly"})...]`, "term-info");
+    runPythonWithSuave({
+      scriptPath,
+      code: inlineCode,
+      onProgress: (m) => livePrint(`  • ${m}`, "term-muted"),
+      onStdout: (line) => livePrint(line),
+      onStderr: (line) => livePrint(line, "term-error")
+    }).then((res) => {
+      livePrint(
+        res.exitCode === 0
+          ? `✓ Completed in ${(res.elapsedMs / 1000).toFixed(2)}s (${res.engine})`
+          : `✗ Exited with code ${res.exitCode}`,
+        res.exitCode === 0 ? "term-success" : "term-error"
+      );
+      if (res.plots && res.plots.length) {
+        livePrint(`📊 Opened ${res.plots.length} Matplotlib plot(s) in SUAVE Plots Viewer.`, "term-info");
+        openSuavePlotsTab(res.plots, label);
+      }
+      focusTerminalInput();
+    }).catch((err) => {
+      livePrint(`Error: ${err.message}`, "term-error");
+      focusTerminalInput();
+    });
     return;
   }
 

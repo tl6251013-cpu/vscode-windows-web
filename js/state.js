@@ -53,6 +53,7 @@ export const SETTING_DEFINITIONS = [
 ];
 
 export const EXTENSIONS_CATALOG = [
+  { id: "stanford-adl.suave-252", name: "SUAVE 2.5.2 Aerospace Engine", publisher: "Stanford ADL (suavecode)", version: "2.5.2", installs: "Official", rating: "5.0", color: "#8c1515", badge: "SV", desc: "Official SUAVE 2.5.2 source & formulas (Pyodide WASM + Remote Bridge).", installed: true },
   { id: "esbenp.prettier-vscode", name: "Prettier - Code formatter", publisher: "Prettier", version: "11.0.0", installs: "48.2M", rating: "4.5", color: "#56b3b4", badge: "P", desc: "Code formatter supporting JS, TS, HTML, CSS, JSON & Markdown.", installed: true },
   { id: "ritwickdey.liveserver", name: "Live Server", publisher: "Ritwick Dey", version: "5.7.9", installs: "54.1M", rating: "4.8", color: "#7653c1", badge: "LS", desc: "Launch a local development server with live reload for static pages.", installed: true },
   { id: "dbaeumer.vscode-eslint", name: "ESLint", publisher: "Microsoft", version: "3.0.10", installs: "37.6M", rating: "4.6", color: "#4b32c3", badge: "ES", desc: "Integrates ESLint JavaScript linting into VS Code.", installed: true },
@@ -175,11 +176,12 @@ class WorkbenchState {
     this.navHistory = [];
     this.navIndex = -1;
     this.selectedExplorerPath = null;
-    this.expandedFolders = new Set(["src", "scripts"]);
+    this.expandedFolders = new Set(["suave_projects", "src", "scripts"]);
 
     this.extensions = EXTENSIONS_CATALOG.map(e => ({ ...e }));
     this.problems = []; // { path, line, col, severity: 'error'|'warning'|'info', message, source }
     this.outputs = {
+      "SUAVE 2.5.2": [`[${this.timeStr()}] Official SUAVE 2.5.2 archive ready (suavecode/SUAVE@2.5.2, 890 files).`],
       "Tasks": [`[${this.timeStr()}] VS Code Windows Task Runner initialized.`],
       "Git": [`[${this.timeStr()}] git version 2.47.1.windows.1 — repository ready on branch 'main'.`],
       "Extension Host": [`[${this.timeStr()}] Extension Host started (Windows x64 Web Runtime).`],

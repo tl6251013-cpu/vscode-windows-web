@@ -6,6 +6,7 @@ import { state, SETTING_DEFINITIONS, KEYBINDINGS_LIST } from "./state.js";
 import { ICONS, getFileIcon } from "./icons.js";
 import { registerMonacoThemes, applyWorkbenchTheme } from "./themes.js";
 import { showMenu, escapeHtml } from "./menus.js";
+import { readOfficialSuaveFile } from "./suaveRuntime.js";
 
 const MONACO_CDN_BASES = [
   "https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min",
@@ -436,6 +437,30 @@ export function openMarkdownPreview(path, groupIdx = 1) {
     path,
     title: `Preview ${path.split("/").pop()}`
   }, groupIdx);
+}
+
+export function openSuavePlotsTab(plots, sourceTitle = "SUAVE 2.5.2", groupIdx = 1) {
+  state.openTab({
+    id: `suave-plots:${sourceTitle}`,
+    kind: "suave-plots",
+    title: `SUAVE Plots (${plots.length}) — ${sourceTitle}`,
+    extra: { plots, sourceTitle, generatedAt: new Date().toLocaleTimeString() }
+  }, groupIdx);
+}
+
+export async function openOfficialSuaveSourceTab(relPath, groupIdx = state.activeGroup) {
+  try {
+    const content = await readOfficialSuaveFile(relPath);
+    state.openTab({
+      id: `suave-src:${relPath}`,
+      kind: "suave-source",
+      path: relPath,
+      title: `${relPath.split("/").pop()} [SUAVE 2.5.2]`,
+      extra: { relPath, content }
+    }, groupIdx);
+  } catch (err) {
+    state.notify(`Could not open ${relPath}: ${err.message}`, "error");
+  }
 }
 
 export function openLivePreview(entryPath = "index.html", groupIdx = 1) {
@@ -874,6 +899,66 @@ function renderCustomView(groupIdx, tab) {
   if (tab.kind === "image") {
     const content = vfs.readFile(tab.path) || "";
     host.innerHTML = `<div style="display:flex;align-items:center;justify-content:center;height:100%;padding:24px;"><img src="${content}" style="max-width:100%;max-height:100%;border:1px solid var(--border);" alt="${escapeHtml(tab.title)}" /></div>`;
+    return;
+  }
+
+  if (tab.kind === "suave-plots") {
+    const plots = tab.extra?.plots || [];
+    host.innerHTML = `
+      <div style="padding:16px 20px;max-width:1100px;margin:0 auto;">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;border-bottom:1px solid var(--border);padding-bottom:10px;">
+          <div>
+            <div style="font-size:15px;font-weight:600;">✈ SUAVE 2.5.2 — Matplotlib Output (${plots.length} figure${plots.length === 1 ? "" : "s"})</div>
+            <div style="font-size:11.5px;color:var(--fg-muted);">Source: ${escapeHtml(tab.extra?.sourceTitle || "")} • Generated at ${escapeHtml(tab.extra?.generatedAt || "")}</div>
+          </div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:16px;">
+          ${plots.map((p, i) => `
+            <div style="background:var(--bg-sidebar);border:1px solid var(--border);border-radius:6px;overflow:hidden;">
+              <div style="padding:8px 12px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;font-size:12px;">
+                <span style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(p.title || `Figure ${i + 1}`)}</span>
+                <a href="${p.dataUrl}" download="suave_plot_${i + 1}.png" class="vscode-btn small" style="text-decoration:none;">Download PNG</a>
+              </div>
+              <div style="background:#ffffff;padding:8px;text-align:center;">
+                <img src="${p.dataUrl}" style="max-width:100%;height:auto;display:block;margin:0 auto;" alt="${escapeHtml(p.title || "")}" />
+              </div>
+            </div>
+          `).join("")}
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  if (tab.kind === "suave-source") {
+    const relPath = tab.extra?.relPath || tab.path;
+    const content = tab.extra?.content || "";
+    host.innerHTML = `
+      <div style="display:flex;flex-direction:column;height:100%;">
+        <div style="padding:6px 14px;background:var(--bg-sidebar);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;">
+          <span>🔒 <strong>Official suavecode/SUAVE@2.5.2</strong> — <code>${escapeHtml(relPath)}</code> (Exact GitHub source, commit 6554d2b)</span>
+          <button class="vscode-btn primary small" id="btn-copy-suave-ws-${groupIdx}">Copy to Workspace</button>
+        </div>
+        <div id="suave-readonly-editor-${groupIdx}" style="flex:1;min-height:0;position:relative;overflow:auto;"></div>
+      </div>
+    `;
+    host.querySelector(`#btn-copy-suave-ws-${groupIdx}`).onclick = () => {
+      const dst = `suave_custom/${relPath.split("/").pop()}`;
+      vfs.writeFile(dst, content, { recordTimeline: true, label: `Copied from SUAVE 2.5.2 (${relPath})` });
+      openFile(dst, { groupIdx });
+      state.notify(`Copied official file to ${dst}`);
+    };
+    const edTarget = host.querySelector(`#suave-readonly-editor-${groupIdx}`);
+    if (monacoReady && monacoRef) {
+      monacoRef.editor.create(edTarget, {
+        ...getMonacoOptions(),
+        value: content,
+        language: relPath.endsWith(".py") ? "python" : "plaintext",
+        readOnly: true
+      });
+    } else {
+      edTarget.innerHTML = `<pre style="margin:0;padding:12px 16px;font-family:var(--vscode-font-mono);font-size:12.5px;line-height:1.5;white-space:pre;">${escapeHtml(content)}</pre>`;
+    }
   }
 }
 
@@ -997,10 +1082,10 @@ export function renderTabs(groupIdx) {
     el.title = tab.path ? toWindowsPath(tab.path) : tab.title;
 
     let iconHtml = ICONS.vscodeLogo;
-    if (tab.kind === "file" || tab.kind === "image") iconHtml = getFileIcon(tab.title);
+    if (tab.kind === "file" || tab.kind === "image" || tab.kind === "suave-source") iconHtml = getFileIcon(tab.path || tab.title);
     else if (tab.kind === "settings") iconHtml = `<span style="display:flex;transform:scale(0.65);">${ICONS.gear}</span>`;
     else if (tab.kind === "diff") iconHtml = ICONS.diff;
-    else if (tab.kind === "markdown-preview" || tab.kind === "live-preview") iconHtml = ICONS.preview;
+    else if (tab.kind === "markdown-preview" || tab.kind === "live-preview" || tab.kind === "suave-plots") iconHtml = ICONS.preview;
 
     let labelClass = "tab-label";
     if (tab.kind === "file" && errFiles.has(tab.path)) labelClass += " has-error";
@@ -1086,6 +1171,9 @@ function renderEditorActions(groupIdx) {
     }
     if (["js", "ts", "mjs"].includes(ext)) {
       addBtn(ICONS.play, "Run / Debug Active File (F5)", () => commandRunner("workbench.action.debug.start"));
+    }
+    if (ext === "py") {
+      addBtn(ICONS.play, "Run Python with Official SUAVE 2.5.2 (F5)", () => commandRunner("workbench.action.debug.start"));
     }
     const gitStatus = git.getStatus().fileStatusMap[tab.path];
     if (gitStatus === "M") {

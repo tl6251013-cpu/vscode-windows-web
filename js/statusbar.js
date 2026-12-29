@@ -6,6 +6,7 @@ import { git } from "./git.js";
 import { ICONS } from "./icons.js";
 import { escapeHtml, toggleNotificationCenter, showMenu } from "./menus.js";
 import { openBranchPicker, openLanguagePicker, openEolPicker, openIndentPicker } from "./commandPalette.js";
+import { suaveStatus } from "./suaveRuntime.js";
 
 let runCmd = () => {};
 
@@ -21,7 +22,7 @@ export function initStatusBar(commandRunner) {
   runCmd = commandRunner;
   renderStatusBar();
 
-  ["tabs", "cursor", "problems", "settings", "live-server", "debug-state", "chord", "notify", "notifications-cleared", "extensions"].forEach(ev => {
+  ["tabs", "cursor", "problems", "settings", "live-server", "debug-state", "chord", "notify", "notifications-cleared", "extensions", "suave-status"].forEach(ev => {
     state.on(ev, renderStatusBar);
   });
   git.subscribe(renderStatusBar);
@@ -77,6 +78,11 @@ export function renderStatusBar() {
   const indentLabel = `${state.settings["editor.insertSpaces"] ? "Spaces" : "Tab Size"}: ${state.settings["editor.tabSize"]}`;
   const hasLiveServer = state.extensions.find(e => e.id === "ritwickdey.liveserver")?.installed;
   const hasPrettier = state.extensions.find(e => e.id === "esbenp.prettier-vscode")?.installed;
+  const suaveLabel = suaveStatus.loading
+    ? "✈ SUAVE 2.5.2 (Loading...)"
+    : suaveStatus.mode === "bridge"
+      ? "✈ SUAVE 2.5.2 (Bridge)"
+      : "✈ SUAVE 2.5.2 (WASM)";
 
   right.innerHTML = `
     ${isFile ? `
@@ -88,6 +94,9 @@ export function renderStatusBar() {
       <button class="statusbar-item" id="sb-eol" title="Select End of Line Sequence">${eol}</button>
       <button class="statusbar-item" id="sb-lang" title="Select Language Mode">${escapeHtml(LANG_LABELS[langId] || langId)}</button>
     ` : ""}
+    <button class="statusbar-item" id="sb-suave" title="SUAVE 2.5.2 Official Aerospace Engine (Click for options / Remote Bridge)">
+      ${suaveLabel}
+    </button>
     ${hasLiveServer ? `
       <button class="statusbar-item" id="sb-live" title="Live Server">
         ${ICONS.broadcast} <span>${state.liveServer.running ? `Port : ${state.liveServer.port}` : "Go Live"}</span>
@@ -107,6 +116,17 @@ export function renderStatusBar() {
   right.querySelector("#sb-indent")?.addEventListener("click", () => openIndentPicker());
   right.querySelector("#sb-eol")?.addEventListener("click", () => openEolPicker());
   right.querySelector("#sb-lang")?.addEventListener("click", () => openLanguagePicker());
+  right.querySelector("#sb-suave")?.addEventListener("click", (e) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    showMenu([
+      { label: "Engine: In-Browser WebAssembly (All Wi-Fi)", checked: suaveStatus.mode === "pyodide", action: () => runCmd("suave.useWasm") },
+      { label: "Connect Native / Remote SUAVE Bridge...", checked: suaveStatus.mode === "bridge", action: () => runCmd("suave.connectBridge") },
+      { sep: true },
+      { label: "Run Official Boeing 737-800 Mission", action: () => runCmd("suave.runB737") },
+      { label: "Run US Standard Atmosphere 1976", action: () => runCmd("suave.runAtmosphere") },
+      { label: "Verify SUAVE 2.5.2 Source & Formulas", action: () => runCmd("suave.verify") }
+    ], r.left - 130, r.top - 175);
+  });
   right.querySelector("#sb-live")?.addEventListener("click", () => runCmd("liveServer.goLive"));
   right.querySelector("#sb-prettier")?.addEventListener("click", () => runCmd("editor.action.formatDocument"));
   right.querySelector("#sb-notifications")?.addEventListener("click", () => toggleNotificationCenter());

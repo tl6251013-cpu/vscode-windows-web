@@ -20,6 +20,7 @@ import {
   openThemePicker, openLanguagePicker, openEolPicker, openIndentPicker, openBranchPicker
 } from "./commandPalette.js";
 import { initStatusBar } from "./statusbar.js";
+import { suaveStatus, connectSuaveBridge, disconnectSuaveBridge } from "./suaveRuntime.js";
 
 let untitledCounter = 1;
 
@@ -256,8 +257,62 @@ const COMMANDS = [
     id: "workbench.debug.viewlet.action.removeAllBreakpoints", label: "Debug: Remove All Breakpoints", category: "Debug",
     run: () => { state.breakpoints = {}; state.emit("breakpoints", {}); state.notify("Removed all breakpoints."); }
   },
+  {
+    id: "suave.runB737", label: "SUAVE 2.5.2: Run Official Boeing 737-800 Mission", category: "SUAVE 2.5.2",
+    run: () => { openFile("suave_projects/mission_B737.py"); setTimeout(() => startDebugging(false), 60); }
+  },
+  {
+    id: "suave.runAtmosphere", label: "SUAVE 2.5.2: Run US Standard Atmosphere 1976", category: "SUAVE 2.5.2",
+    run: () => { openFile("suave_projects/atmosphere_and_aero.py"); setTimeout(() => startDebugging(false), 60); }
+  },
+  {
+    id: "suave.verify", label: "SUAVE 2.5.2: Verify Official Source & Formulas", category: "SUAVE 2.5.2",
+    run: () => { openFile("suave_projects/verify_suave_252.py"); setTimeout(() => startDebugging(false), 60); }
+  },
+  {
+    id: "suave.useWasm", label: "SUAVE 2.5.2: Use In-Browser WebAssembly Engine (All Wi-Fi)", category: "SUAVE 2.5.2",
+    run: () => { disconnectSuaveBridge(); state.notify("Switched to built-in WebAssembly SUAVE 2.5.2 (runs on any computer & Wi-Fi)."); }
+  },
+  {
+    id: "suave.connectBridge", label: "SUAVE 2.5.2: Connect Native / Remote Bridge Server...", category: "SUAVE 2.5.2",
+    run: () => openSuaveBridgeDialog()
+  },
   { id: "workbench.action.about", label: "Help: About Visual Studio Code", category: "Help", run: () => showAboutDialog() }
 ];
+
+async function openSuaveBridgeDialog() {
+  const res = await showModal({
+    title: "Connect Native / Remote SUAVE 2.5.2 Bridge",
+    bodyHTML: `
+      <p style="margin:0 0 10px;color:var(--fg-muted);font-size:12px;">
+        By default, SUAVE 2.5.2 runs natively inside your browser via WebAssembly (works on every computer &amp; Wi-Fi with zero setup).
+        Optionally connect to <code>server/suave_bridge.py</code> running on your local Conda <code>suave252</code> environment or a Cloudflare Tunnel URL:
+      </p>
+      <label style="display:block;font-size:12px;margin-bottom:4px;">Bridge Server URL:</label>
+      <input id="bridge-url-inp" class="vscode-input" style="margin-bottom:10px;" placeholder="http://127.0.0.1:8765 or https://xxx.trycloudflare.com" value="${suaveStatus.bridgeUrl || "http://127.0.0.1:8765"}" />
+      <label style="display:block;font-size:12px;margin-bottom:4px;">Bearer Auth Token:</label>
+      <input id="bridge-tok-inp" class="vscode-input" placeholder="Paste token printed by server/suave_bridge.py" value="${suaveStatus.bridgeToken || ""}" />
+    `,
+    buttons: [
+      { label: "Use Built-in WASM", value: "wasm" },
+      { label: "Cancel", value: "cancel" },
+      { label: "Connect", value: "connect", primary: true }
+    ]
+  });
+  if (res === "wasm") {
+    disconnectSuaveBridge();
+    state.notify("Using in-browser SUAVE 2.5.2 WebAssembly engine.");
+  } else if (res === "connect") {
+    const url = document.getElementById("bridge-url-inp")?.value || "";
+    const tok = document.getElementById("bridge-tok-inp")?.value || "";
+    try {
+      const info = await connectSuaveBridge(url, tok);
+      state.notify(`Connected to Native SUAVE ${info.suave_version} (Python ${info.python})!`);
+    } catch (err) {
+      state.notify(`Bridge connection failed: ${err.message}`, "error");
+    }
+  }
+}
 
 const commandMap = new Map(COMMANDS.map(c => [c.id, c]));
 
@@ -428,11 +483,11 @@ async function bootstrap() {
 
   await initEditorManager();
 
-  // Open realistic initial tabs: Welcome + README.md + src/algorithms.js (with src/algorithms.js active)
+  // Open realistic initial tabs: Welcome + README.md + Official SUAVE 2.5.2 Boeing 737 Mission!
   state.openTab({ id: "special:welcome", kind: "welcome", title: "Welcome" }, 0, false);
   openFile("README.md", { groupIdx: 0 });
-  openFile("src/algorithms.js", { groupIdx: 0 });
-  // Pre-seed a helpful breakpoint on line 32 of src/algorithms.js (const fib10 = fibonacci(10);) so user can press F5 right away!
+  openFile("suave_projects/mission_B737.py", { groupIdx: 0 });
+  // Pre-seed a helpful breakpoint on line 32 of src/algorithms.js for JS debugging demos
   state.toggleBreakpoint("src/algorithms.js", 32);
 
   window.addEventListener("resize", () => layoutEditors());

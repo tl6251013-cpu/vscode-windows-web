@@ -74,6 +74,16 @@ class VirtualFileSystem {
         this.files = JSON.parse(saved);
         this.folders = new Set(savedFolders ? JSON.parse(savedFolders) : []);
         this.timeline = savedTimeline ? JSON.parse(savedTimeline) : {};
+        // Ensure official SUAVE 2.5.2 starter scripts exist for returning workspaces too
+        const defaults = getInitialWorkingFiles();
+        let injected = false;
+        for (const [k, v] of Object.entries(defaults)) {
+          if (k.startsWith("suave_projects/") && !(k in this.files)) {
+            this.files[k] = v;
+            injected = true;
+          }
+        }
+        if (injected) this.saveStorage();
       } else {
         this.resetToDefault(false);
       }
@@ -95,7 +105,7 @@ class VirtualFileSystem {
 
   resetToDefault(emitEvent = true) {
     this.files = getInitialWorkingFiles();
-    this.folders = new Set(["src", "scripts"]);
+    this.folders = new Set(["suave_projects", "src", "scripts"]);
     this.timeline = {};
     const now = Date.now();
     for (const [p, content] of Object.entries(this.files)) {
