@@ -1,48 +1,46 @@
-# Official Ubuntu 24.04 Cloud Backend: NASA OpenVSP C++ Python API + VSPAERO + Official SUAVE 2.5.2
-# Ready for 1-click deployment on Hugging Face Spaces (Docker, port 7860) or any VPS!
+# Multi-Stage Ubuntu 24.04 Cloud Backend: NASA OpenVSP 3.57.1 C++ Python API + VSPAERO + Official SUAVE 2.5.2
+# Built automatically on GitHub Actions -> ghcr.io/tl6251013-cpu/suave-openvsp:latest
+# Runs smoothly on Render.com Free Tier (512 MB RAM), VPS, or local Docker!
 
-FROM ubuntu:24.04
+# ==============================================================================
+# Stage 1: Builder (Compiles NASA OpenVSP 3.57.1 C++ Headless + Python API)
+# ==============================================================================
+FROM ubuntu:24.04 AS builder
 
-ENV DEBIAN_FRONTEND=noninteractive \
-    PYTHONUNBUFFERED=1 \
-    PORT=7860 \
-    PUBLIC_BRIDGE=1
+ENV DEBIAN_FRONTEND=noninteractive
 
-# 1. System build & runtime dependencies (from official OpenVSP/OpenVSP Ubuntu 24.04 CI)
 RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential \
     cmake \
     git \
     swig \
     ca-certificates \
-    curl \
     python3 \
     python3-dev \
     python3-venv \
     python3-pip \
     libxml2-dev \
-    libglm-dev \
+    libeigen3-dev \
     libcminpack-dev \
     libjpeg-dev \
     zlib1g-dev \
     && rm -rf /var/lib/apt/lists/*
 
-# 2. Isolated Python virtual environment matching system Python 3.12
 RUN python3 -m venv /opt/venv
 ENV PATH="/opt/venv/bin:${PATH}"
 
 RUN pip install --no-cache-dir --upgrade pip setuptools wheel && \
     pip install --no-cache-dir "numpy<2" scipy matplotlib scikit-learn
 
-# 3. Compile Official NASA OpenVSP C++ Headless (Python API `openvsp`/`vsp` + `vspaero` + `vsp`)
-ARG OPENVSP_TAG=OpenVSP_3.42.3
+# Compile Official NASA OpenVSP 3.57.1 C++ Headless (Python API `openvsp`/`vsp` + `vspaero`)
+ARG OPENVSP_TAG=OpenVSP_3.57.1
 RUN git clone --depth 1 --branch "${OPENVSP_TAG}" https://github.com/OpenVSP/OpenVSP.git /tmp/OpenVSP && \
     mkdir -p /tmp/OpenVSP/buildlibs /tmp/OpenVSP/build && \
     cd /tmp/OpenVSP/buildlibs && \
     cmake -DCMAKE_BUILD_TYPE=Release \
           -DVSP_NO_GRAPHICS=TRUE \
           -DVSP_USE_SYSTEM_LIBXML2=TRUE \
-          -DVSP_USE_SYSTEM_GLM=TRUE \
+          -DVSP_USE_SYSTEM_EIGEN=TRUE \
           -DVSP_USE_SYSTEM_CMINPACK=TRUE \
           ../Libraries && \
     make -j"$(nproc)" && \
@@ -53,13 +51,19 @@ RUN git clone --depth 1 --branch "${OPENVSP_TAG}" https://github.com/OpenVSP/Ope
           -DVSP_LIBRARY_PATH=/tmp/OpenVSP/buildlibs \
           -DPython3_EXECUTABLE=/opt/venv/bin/python \
           ../src && \
-    make -j"$(nproc)" pyvsp vsp vspaero && \
-    pip install --no-cache-dir --no-deps --no-build-isolation /tmp/OpenVSP/build/python_api/python_pseudo/openvsp && \
-    cp -f /tmp/OpenVSP/build/vsp/vsp /usr/local/bin/vsp 2>/dev/null || true && \
-    find /tmp/OpenVSP/build -maxdepth 4 -type f -name "vspaero*" -executable -exec cp -f {} /usr/local/bin/ \; && \
+    make -j"$(nproc)" && \
+    pip install --no-cache-dir --no-deps --no-build-isolation /tmp/OpenVSP/build/python_pseudo/openvsp && \
+    if [ -d /tmp/OpenVSP/build/python_pseudo/openvsp_config ]; then \
+        pip install --no-cache-dir --no-deps --no-build-isolation /tmp/OpenVSP/build/python_pseudo/openvsp_config; \
+    fi && \
+    if [ -d /tmp/OpenVSP/build/python_pseudo/utilities ]; then \
+        pip install --no-cache-dir --no-deps --no-build-isolation /tmp/OpenVSP/build/python_pseudo/utilities; \
+    fi && \
+    mkdir -p /opt/vsp-bin && \
+    find /tmp/OpenVSP/build -maxdepth 5 -type f \( -name "vsp" -o -name "vspaero*" \) -executable -exec cp -f {} /opt/vsp-bin/ \; && \
     rm -rf /tmp/OpenVSP
 
-# 4. Install Exact Official SUAVE 2.5.2 (suavecode/SUAVE tag 2.5.2) + Official Reference Vehicles
+# Install Exact Official SUAVE 2.5.2 (suavecode/SUAVE tag 2.5.2) + Official Vehicles
 RUN git clone --depth 1 --branch 2.5.2 https://github.com/suavecode/SUAVE.git /tmp/SUAVE && \
     mkdir -p /opt/suave && \
     cp -r /tmp/SUAVE/trunk/SUAVE /opt/suave/SUAVE && \
@@ -69,14 +73,43 @@ RUN git clone --depth 1 --branch 2.5.2 https://github.com/suavecode/SUAVE.git /t
     touch /opt/suave/Vehicles/__init__.py && \
     rm -rf /tmp/SUAVE
 
-ENV PYTHONPATH="/opt/suave:/opt/suave/Vehicles"
+# ==============================================================================
+# Stage 2: Slim Runtime Image (fast pull & low memory for Render.com Free Tier)
+# ==============================================================================
+FROM ubuntu:24.04 AS runtime
 
-# Verify OpenVSP C++ + SUAVE 2.5.2 at build time
-RUN python -c "import openvsp as vsp, SUAVE; print('OpenVSP:', vsp.GetVSPVersion(), '| SUAVE:', SUAVE.__version__)"
+LABEL org.opencontainers.image.source="https://github.com/tl6251013-cpu/vscode-windows-web"
+LABEL org.opencontainers.image.description="Official NASA OpenVSP 3.57.1 C++ + SUAVE 2.5.2 Cloud Backend for VS Code Windows Web"
 
-# 5. Copy Bridge Server & launch on port 7860 (Hugging Face Spaces standard)
+ENV DEBIAN_FRONTEND=noninteractive \
+    PYTHONUNBUFFERED=1 \
+    PUBLIC_BRIDGE=1 \
+    PYTHONPATH="/opt/suave:/opt/suave/Vehicles" \
+    PATH="/opt/venv/bin:/usr/local/bin:${PATH}"
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    python3 \
+    libxml2 \
+    libcminpack1 \
+    libjpeg8 \
+    libgomp1 \
+    zlib1g \
+    ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=builder /opt/venv /opt/venv
+COPY --from=builder /opt/suave /opt/suave
+COPY --from=builder /opt/vsp-bin/ /usr/local/bin/
+
 WORKDIR /app
 COPY suave_bridge.py /app/suave_bridge.py
 
-EXPOSE 7860
-CMD ["python", "/app/suave_bridge.py", "--host", "0.0.0.0", "--port", "7860"]
+# Smoke-test OpenVSP C++ + SUAVE 2.5.2 geometry & STL export at build time!
+RUN python -c "import openvsp as vsp, SUAVE; print('OpenVSP:', vsp.GetVSPVersion(), '| SUAVE:', SUAVE.__version__); vsp.ClearVSPModel(); wid = vsp.AddGeom('WING'); vsp.Update(); vsp.ExportFile('/tmp/test.stl', vsp.SET_ALL, vsp.EXPORT_STL); import os; assert os.path.getsize('/tmp/test.stl') > 100; os.remove('/tmp/test.stl'); print('OpenVSP C++ STL export OK!')"
+
+RUN useradd -m -u 1000 user && chmod -R a+rX /opt/venv /opt/suave /app
+USER user
+ENV HOME=/home/user
+
+EXPOSE 7860 10000
+CMD ["python", "/app/suave_bridge.py", "--host", "0.0.0.0"]

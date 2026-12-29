@@ -365,7 +365,7 @@ class SuaveBridgeHandler(BaseHTTPRequestHandler):
 
 
 def main():
-    default_port = int(os.environ.get("PORT", "8765"))
+    default_port = int(os.environ.get("PORT", "7860"))
     default_host = "0.0.0.0" if os.environ.get("PORT") else "127.0.0.1"
 
     parser = argparse.ArgumentParser(description="SUAVE 2.5.2 + OpenVSP C++ Bridge Server")
