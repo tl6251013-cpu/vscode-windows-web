@@ -54,13 +54,11 @@ RUN git clone --depth 1 --branch "${OPENVSP_TAG}" https://github.com/OpenVSP/Ope
           -DPython3_EXECUTABLE=/opt/venv/bin/python \
           ../src && \
     make -j"$(nproc)" && \
-    pip install --no-cache-dir --no-deps --no-build-isolation /tmp/OpenVSP/build/python_pseudo/openvsp && \
-    if [ -d /tmp/OpenVSP/build/python_pseudo/openvsp_config ]; then \
-        pip install --no-cache-dir --no-deps --no-build-isolation /tmp/OpenVSP/build/python_pseudo/openvsp_config; \
-    fi && \
-    if [ -d /tmp/OpenVSP/build/python_pseudo/utilities ]; then \
-        pip install --no-cache-dir --no-deps --no-build-isolation /tmp/OpenVSP/build/python_pseudo/utilities; \
-    fi && \
+    for pkg in vsp_airfoils utilities degen_geom openvsp_config openvsp CHARM AvlPy pyPMARC; do \
+        if [ -d "/tmp/OpenVSP/build/python_pseudo/$pkg" ]; then \
+            pip install --no-cache-dir --no-deps --no-build-isolation "/tmp/OpenVSP/build/python_pseudo/$pkg"; \
+        fi; \
+    done && \
     mkdir -p /opt/vsp-bin && \
     find /tmp/OpenVSP/build -maxdepth 5 -type f \( -name "vsp" -o -name "vspaero*" \) -executable -exec cp -f {} /opt/vsp-bin/ \; && \
     rm -rf /tmp/OpenVSP
