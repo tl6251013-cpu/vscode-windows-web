@@ -346,13 +346,39 @@ if os.path.isdir(_reg_scripts) and os.path.isdir("/workspace/Vehicles") and not 
     except Exception:
         pass
 
-# NumPy 1.24+ compatibility fix in RAM (preserves exact AERODAS Eq. 11c formula; avoids list-wrapped 2D boolean mask IndexError)
-_psc = "/workspace/SUAVE/Methods/Aerodynamics/AERODAS/post_stall_coefficients.py"
-if os.path.exists(_psc):
-    _txt = open(_psc, "r", encoding="utf-8").read()
-    _fixed = _txt.replace("[alpha>=(92.0*Units.deg)]", "alpha>=(92.0*Units.deg)")
-    if _fixed != _txt:
-        open(_psc, "w", encoding="utf-8").write(_fixed)
+# Non-invasive NumPy 1.24+ compatibility fixes in RAM (preserves 100% of official SUAVE 2.5.2 formulas)
+_np_patches = [
+    (
+        "/workspace/SUAVE/Methods/Aerodynamics/AERODAS/post_stall_coefficients.py",
+        "[alpha>=(92.0*Units.deg)]",
+        "alpha>=(92.0*Units.deg)"
+    ),
+    (
+        "/workspace/SUAVE/Methods/Aerodynamics/Airfoil_Panel_Method/heads_method.py",
+        "f           = [dydx_1,dydx_2]",
+        "f           = [float(np.squeeze(dydx_1)), float(np.squeeze(dydx_2))]"
+    ),
+    (
+        "/workspace/SUAVE/Optimization/Nexus.py",
+        "if eqconstraints == []:",
+        "if len(eqconstraints) == 0:"
+    ),
+    (
+        "/workspace/SUAVE/Optimization/Nexus.py",
+        "if iqconstraints == []:",
+        "if len(iqconstraints) == 0:"
+    ),
+    (
+        "/workspace/SUAVE/Methods/Missions/Segments/Single_Point/Set_Speed_Set_Throttle.py",
+        "np.array([[x_accel,0.0,z_accel]])",
+        "np.array([[float(np.squeeze(x_accel)),0.0,float(np.squeeze(z_accel))]])"
+    ),
+]
+for _pfile, _old, _new in _np_patches:
+    if os.path.exists(_pfile):
+        _txt = open(_pfile, "r", encoding="utf-8").read()
+        if _old in _txt:
+            open(_pfile, "w", encoding="utf-8").write(_txt.replace(_old, _new))
 `);
 
       setStage("Initializing official SUAVE 2.5.2 compatibility layer & verifying package...");
