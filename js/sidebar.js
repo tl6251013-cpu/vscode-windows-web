@@ -10,9 +10,10 @@ import { openFile, openDiffTab, revealLine, extractSymbols, getFileBufferContent
 import { getSuaveIndex } from "./suaveRuntime.js";
 
 let runCmd = () => {};
-const collapsedSections = new Set(["open-editors", "timeline", "suave-library"]);
+const collapsedSections = new Set(["open-editors", "timeline"]);
 let suaveLibFilter = "";
 let suaveIndexLoaded = null;
+const expandedSuaveDirs = new Set();
 
 // Search state
 const searchState = {
@@ -306,56 +307,103 @@ function renderExplorerView(container, headerActions) {
   treeSection.style.minHeight = "120px";
   container.appendChild(treeSection);
 
-  // OFFICIAL SUAVE 2.5.2 LIBRARY SOURCE BROWSER (890 unmodified GitHub files)
+  // FULL SUAVE-2.5.2 REPOSITORY TREE BROWSER (1,250 files — SUAVE, Vehicles, regression, doc, templates, ide)
+  const suaveCountLabel = suaveIndexLoaded?.fileCount || 1250;
   container.appendChild(createCollapsibleSection(
     "suave-library",
-    "SUAVE 2.5.2 SOURCE (890)",
-    [],
+    `SUAVE-2.5.2 (${suaveCountLabel.toLocaleString()})`,
+    [
+      { icon: ICONS.collapseAll, title: "Collapse SUAVE-2.5.2 Folders", onClick: () => { expandedSuaveDirs.clear(); renderSidebar(); } }
+    ],
     (body) => {
       const wrap = document.createElement("div");
       wrap.style.padding = "6px 8px";
-      wrap.innerHTML = `<input id="suave-lib-filter" class="vscode-input" placeholder="Search SUAVE 2.5.2 formulas (e.g. Boeing_737, Fidelity_Zero, parasite_drag)..." value="${escapeHtml(suaveLibFilter)}" />`;
+      wrap.innerHTML = `<input id="suave-lib-filter" class="vscode-input" placeholder="Search 1,250 SUAVE files (e.g. VTOL, concorde, B737, Fidelity_Zero)..." value="${escapeHtml(suaveLibFilter)}" />`;
       const listWrap = document.createElement("div");
-      listWrap.style.cssText = "max-height:220px;overflow-y:auto;";
+      listWrap.style.cssText = "max-height:290px;overflow-y:auto;";
       body.append(wrap, listWrap);
+
+      const buildSuaveTree = (fileList) => {
+        const root = { dirs: new Map(), files: [] };
+        for (const rel of fileList) {
+          const parts = rel.split("/");
+          let node = root;
+          for (let i = 0; i < parts.length - 1; i++) {
+            const d = parts[i];
+            if (!node.dirs.has(d)) node.dirs.set(d, { dirs: new Map(), files: [] });
+            node = node.dirs.get(d);
+          }
+          node.files.push({ name: parts[parts.length - 1], rel });
+        }
+        return root;
+      };
 
       const renderMatches = (indexObj) => {
         const q = suaveLibFilter.trim().toLowerCase();
         const files = indexObj.files || [];
-        const matched = q
-          ? files.filter(f => f.toLowerCase().includes(q)).slice(0, 60)
-          : [
-              "SUAVE/version.py",
-              "SUAVE/Vehicle.py",
-              "SUAVE/Core/Units.py",
-              "SUAVE/Analyses/Aerodynamics/Fidelity_Zero.py",
-              "SUAVE/Analyses/Atmospheric/US_Standard_1976.py",
-              "SUAVE/Analyses/Weights/Weights_Transport.py",
-              "SUAVE/Methods/Aerodynamics/Common/Fidelity_Zero/Drag/parasite_drag_wing.py",
-              "SUAVE/Methods/Propulsion/turbofan_sizing.py",
-              "Vehicles/Boeing_737.py",
-              "Vehicles/Cessna_172.py",
-              "Vehicles/Solar_UAV.py",
-              "Vehicles/Electric_Multicopter.py"
-            ];
         listWrap.innerHTML = "";
-        if (!matched.length) {
-          listWrap.innerHTML = `<div class="pane-empty-hint">No matching SUAVE 2.5.2 source files.</div>`;
+
+        if (q) {
+          const matched = files.filter(f => f.toLowerCase().includes(q)).slice(0, 80);
+          if (!matched.length) {
+            listWrap.innerHTML = `<div class="pane-empty-hint">No matching SUAVE-2.5.2 files.</div>`;
+            return;
+          }
+          for (const rel of matched) {
+            const row = document.createElement("div");
+            row.className = "tree-row";
+            row.style.paddingLeft = "10px";
+            row.title = `SUAVE-2.5.2/${rel}`;
+            row.innerHTML = `
+              <span class="tree-icon">${getFileIcon(rel)}</span>
+              <span class="tree-label">${escapeHtml(rel.split("/").pop())}</span>
+              <span style="color:var(--fg-muted);font-size:10.5px;overflow:hidden;text-overflow:ellipsis;max-width:110px;">${escapeHtml(rel.split("/").slice(0, -1).join("/"))}</span>
+            `;
+            row.onclick = () => openOfficialSuaveSourceTab(rel);
+            listWrap.appendChild(row);
+          }
           return;
         }
-        for (const rel of matched) {
-          const row = document.createElement("div");
-          row.className = "tree-row";
-          row.style.paddingLeft = "10px";
-          row.title = `suavecode/SUAVE@2.5.2 — ${rel}`;
-          row.innerHTML = `
-            <span class="tree-icon">${getFileIcon(rel)}</span>
-            <span class="tree-label">${escapeHtml(rel.split("/").pop())}</span>
-            <span style="color:var(--fg-muted);font-size:10.5px;overflow:hidden;text-overflow:ellipsis;max-width:100px;">${escapeHtml(rel.split("/").slice(0, -1).join("/"))}</span>
-          `;
-          row.onclick = () => openOfficialSuaveSourceTab(rel);
-          listWrap.appendChild(row);
-        }
+
+        const tree = indexObj._tree || (indexObj._tree = buildSuaveTree(files));
+        const renderNode = (node, prefix, depth) => {
+          const dirNames = [...node.dirs.keys()].sort((a, b) => a.localeCompare(b));
+          for (const dName of dirNames) {
+            const dirPath = prefix ? `${prefix}/${dName}` : dName;
+            const isOpen = expandedSuaveDirs.has(dirPath);
+            const row = document.createElement("div");
+            row.className = "tree-row";
+            row.style.paddingLeft = `${8 + depth * 12}px`;
+            row.title = `SUAVE-2.5.2/${dirPath}`;
+            row.innerHTML = `
+              <span class="tree-chevron">${isOpen ? ICONS.chevronDown : ICONS.chevronRight}</span>
+              <span class="tree-icon">${isOpen ? ICONS.folderOpen : ICONS.folderClosed}</span>
+              <span class="tree-label">${escapeHtml(dName)}</span>
+            `;
+            row.onclick = () => {
+              if (isOpen) expandedSuaveDirs.delete(dirPath);
+              else expandedSuaveDirs.add(dirPath);
+              renderMatches(indexObj);
+            };
+            listWrap.appendChild(row);
+            if (isOpen) renderNode(node.dirs.get(dName), dirPath, depth + 1);
+          }
+
+          const sortedFiles = [...node.files].sort((a, b) => a.name.localeCompare(b.name));
+          for (const item of sortedFiles) {
+            const row = document.createElement("div");
+            row.className = "tree-row";
+            row.style.paddingLeft = `${22 + depth * 12}px`;
+            row.title = `SUAVE-2.5.2/${item.rel}`;
+            row.innerHTML = `
+              <span class="tree-icon">${getFileIcon(item.name)}</span>
+              <span class="tree-label">${escapeHtml(item.name)}</span>
+            `;
+            row.onclick = () => openOfficialSuaveSourceTab(item.rel);
+            listWrap.appendChild(row);
+          }
+        };
+        renderNode(tree, "", 0);
       };
 
       const inp = wrap.querySelector("#suave-lib-filter");
@@ -367,12 +415,12 @@ function renderExplorerView(container, headerActions) {
       if (suaveIndexLoaded) {
         renderMatches(suaveIndexLoaded);
       } else {
-        listWrap.innerHTML = `<div class="pane-empty-hint">Loading official SUAVE 2.5.2 index...</div>`;
+        listWrap.innerHTML = `<div class="pane-empty-hint">Loading SUAVE-2.5.2 repository index...</div>`;
         getSuaveIndex().then((idx) => {
           suaveIndexLoaded = idx;
           renderMatches(idx);
         }).catch(() => {
-          listWrap.innerHTML = `<div class="pane-empty-hint">SUAVE 2.5.2 index unavailable.</div>`;
+          listWrap.innerHTML = `<div class="pane-empty-hint">SUAVE-2.5.2 index unavailable.</div>`;
         });
       }
     }

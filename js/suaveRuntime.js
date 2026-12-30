@@ -7,6 +7,7 @@ import { state } from "./state.js";
 
 const PYODIDE_CDN = "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/";
 const SUAVE_ZIP_URL = "assets/suave-2.5.2.zip";
+const SUAVE_EXTRAS_ZIP_URL = "assets/suave-2.5.2-extras.zip";
 const SUAVE_INDEX_URL = "assets/suave-2.5.2-index.json";
 const BRIDGE_STORAGE_KEY = "vscode_win_suave_bridge_v1";
 export const DEFAULT_CLOUD_BRIDGE_URL = "https://suave-openvsp-backend.onrender.com";
@@ -15,6 +16,8 @@ let pyodideInstance = null;
 let pyodideLoadingPromise = null;
 let suaveIndexCache = null;
 let suaveZipBytesCache = null;
+let suaveExtrasZipBytesCache = null;
+let suaveExtrasSetCache = null;
 
 export const suaveStatus = {
   mode: "pyodide", // "pyodide" | "bridge"
@@ -25,8 +28,8 @@ export const suaveStatus = {
   bridgeToken: "",
   bridgeInfo: null,
   version: "2.5.2",
-  commit: "6554d2b",
-  fileCount: 890
+  commit: "f551a68",
+  fileCount: 1250
 };
 
 function loadSavedBridge() {
@@ -61,7 +64,8 @@ export async function getSuaveIndex() {
   const resp = await fetch(SUAVE_INDEX_URL);
   if (!resp.ok) throw new Error(`Cannot fetch ${SUAVE_INDEX_URL} (${resp.status})`);
   suaveIndexCache = await resp.json();
-  suaveStatus.fileCount = suaveIndexCache.fileCount || suaveIndexCache.files?.length || 890;
+  suaveStatus.fileCount = suaveIndexCache.fileCount || suaveIndexCache.files?.length || 1250;
+  suaveExtrasSetCache = new Set(suaveIndexCache.extrasFiles || []);
   return suaveIndexCache;
 }
 
@@ -73,16 +77,32 @@ async function getSuaveZipBytes() {
   return suaveZipBytesCache;
 }
 
-// Read any official file directly from assets/suave-2.5.2.zip (works even before Pyodide loads!)
+async function getSuaveExtrasZipBytes() {
+  if (suaveExtrasZipBytesCache) return suaveExtrasZipBytesCache;
+  const resp = await fetch(SUAVE_EXTRAS_ZIP_URL);
+  if (!resp.ok) return null;
+  suaveExtrasZipBytesCache = new Uint8Array(await resp.arrayBuffer());
+  return suaveExtrasZipBytesCache;
+}
+
+// Read any file from SUAVE-2.5.2 (checks extras delta archive first so updated/new files take priority)
 export async function readOfficialSuaveFile(relPath) {
-  // If Pyodide already extracted /workspace, read directly from FS
   if (pyodideInstance) {
     try {
       const data = pyodideInstance.FS.readFile(`/workspace/${relPath}`, { encoding: "utf8" });
       return data;
     } catch (_) {}
   }
-  // Otherwise unpack single entry from zip in pure JS using native DecompressionStream
+  const idx = await getSuaveIndex().catch(() => null);
+  const inExtras = suaveExtrasSetCache ? suaveExtrasSetCache.has(relPath) : false;
+  if (inExtras || !idx) {
+    const extraBytes = await getSuaveExtrasZipBytes();
+    if (extraBytes) {
+      try {
+        return await extractTextFromZip(extraBytes, relPath);
+      } catch (_) {}
+    }
+  }
   const bytes = await getSuaveZipBytes();
   return await extractTextFromZip(bytes, relPath);
 }
@@ -297,10 +317,13 @@ export async function ensurePyodideSuave(onProgress = () => {}) {
       setStage("Loading scientific stack: NumPy, SciPy, Matplotlib, scikit-learn...");
       await pyodide.loadPackage(["numpy", "scipy", "matplotlib", "scikit-learn"]);
 
-      setStage("Downloading & unpacking official suavecode/SUAVE 2.5.2 (890 files)...");
-      const zipBytes = await getSuaveZipBytes();
+      setStage("Downloading & unpacking full SUAVE-2.5.2 repository (1,250 files)...");
+      const [zipBytes, extrasBytes] = await Promise.all([getSuaveZipBytes(), getSuaveExtrasZipBytes()]);
       pyodide.FS.mkdirTree("/workspace");
       pyodide.FS.writeFile("/tmp/suave-2.5.2.zip", zipBytes);
+      if (extrasBytes) {
+        pyodide.FS.writeFile("/tmp/suave-2.5.2-extras.zip", extrasBytes);
+      }
 
       await pyodide.runPythonAsync(`
 import zipfile, os
@@ -308,6 +331,20 @@ os.makedirs("/workspace", exist_ok=True)
 with zipfile.ZipFile("/tmp/suave-2.5.2.zip", "r") as zf:
     zf.extractall("/workspace")
 os.remove("/tmp/suave-2.5.2.zip")
+
+if os.path.exists("/tmp/suave-2.5.2-extras.zip"):
+    with zipfile.ZipFile("/tmp/suave-2.5.2-extras.zip", "r") as ezf:
+        ezf.extractall("/workspace")
+    os.remove("/tmp/suave-2.5.2-extras.zip")
+
+# Link regression/scripts/Vehicles -> /workspace/Vehicles so all 50+ regression scripts find ../Vehicles cleanly
+_reg_scripts = "/workspace/regression/scripts"
+_reg_veh = "/workspace/regression/scripts/Vehicles"
+if os.path.isdir(_reg_scripts) and os.path.isdir("/workspace/Vehicles") and not os.path.exists(_reg_veh):
+    try:
+        os.symlink("/workspace/Vehicles", _reg_veh)
+    except Exception:
+        pass
 
 # NumPy 1.24+ compatibility fix in RAM (preserves exact AERODAS Eq. 11c formula; avoids list-wrapped 2D boolean mask IndexError)
 _psc = "/workspace/SUAVE/Methods/Aerodynamics/AERODAS/post_stall_coefficients.py"

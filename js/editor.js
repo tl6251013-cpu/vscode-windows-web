@@ -953,27 +953,43 @@ function renderCustomView(groupIdx, tab) {
   if (tab.kind === "suave-source") {
     const relPath = tab.extra?.relPath || tab.path;
     const content = tab.extra?.content || "";
+    const isPy = relPath.toLowerCase().endsWith(".py");
     host.innerHTML = `
       <div style="display:flex;flex-direction:column;height:100%;">
-        <div style="padding:6px 14px;background:var(--bg-sidebar);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;">
-          <span>🔒 <strong>Official suavecode/SUAVE@2.5.2</strong> — <code>${escapeHtml(relPath)}</code> (Exact GitHub source, commit 6554d2b)</span>
-          <button class="vscode-btn primary small" id="btn-copy-suave-ws-${groupIdx}">Copy to Workspace</button>
+        <div style="padding:6px 14px;background:var(--bg-sidebar);border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px;flex-wrap:wrap;">
+          <span>🔒 <strong>SUAVE-2.5.2</strong> — <code>${escapeHtml(relPath)}</code></span>
+          <div style="display:flex;align-items:center;gap:6px;">
+            ${isPy ? `<button class="vscode-btn primary small" id="btn-run-suave-src-${groupIdx}">▶ Run Script</button>` : ""}
+            <button class="vscode-btn ${isPy ? "" : "primary "}small" id="btn-copy-suave-ws-${groupIdx}">Copy to Workspace</button>
+          </div>
         </div>
         <div id="suave-readonly-editor-${groupIdx}" style="flex:1;min-height:0;position:relative;overflow:auto;"></div>
       </div>
     `;
+    if (isPy) {
+      host.querySelector(`#btn-run-suave-src-${groupIdx}`).onclick = () => {
+        state.activeGroup = groupIdx;
+        commandRunner("workbench.action.debug.run");
+      };
+    }
     host.querySelector(`#btn-copy-suave-ws-${groupIdx}`).onclick = () => {
       const dst = `suave_custom/${relPath.split("/").pop()}`;
-      vfs.writeFile(dst, content, { recordTimeline: true, label: `Copied from SUAVE 2.5.2 (${relPath})` });
+      vfs.writeFile(dst, content, { recordTimeline: true, label: `Copied from SUAVE-2.5.2 (${relPath})` });
       openFile(dst, { groupIdx });
-      state.notify(`Copied official file to ${dst}`);
+      state.notify(`Copied file to ${dst} (editable in Workspace)`);
     };
     const edTarget = host.querySelector(`#suave-readonly-editor-${groupIdx}`);
+    const langGuess = relPath.endsWith(".py") ? "python"
+      : relPath.endsWith(".md") ? "markdown"
+      : relPath.endsWith(".json") ? "json"
+      : relPath.endsWith(".xml") ? "xml"
+      : (relPath.endsWith(".yml") || relPath.endsWith(".yaml")) ? "yaml"
+      : "plaintext";
     if (monacoReady && monacoRef) {
       monacoRef.editor.create(edTarget, {
         ...getMonacoOptions(),
         value: content,
-        language: relPath.endsWith(".py") ? "python" : "plaintext",
+        language: langGuess,
         readOnly: true
       });
     } else {

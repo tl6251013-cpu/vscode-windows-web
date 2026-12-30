@@ -52,6 +52,7 @@ export function initDebugger() {
 function getTargetDebugFile() {
   const tab = state.getActiveTab();
   if (tab && tab.kind === "file") return tab.path;
+  if (tab && tab.kind === "suave-source" && tab.path?.endsWith(".py")) return tab.path;
   if (vfs.isFile("src/algorithms.js")) return "src/algorithms.js";
   return vfs.listFiles().find(f => f.endsWith(".js")) || null;
 }
@@ -166,12 +167,16 @@ export async function startDebugging(withBreakpoints = true) {
 
   // Real Python / SUAVE 2.5.2 execution!
   if (path.endsWith(".py")) {
+    const activeTab = state.getActiveTab();
+    const isSuaveSrcTab = activeTab && activeTab.kind === "suave-source" && activeTab.path === path;
     state.setLayout({ panelVisible: true, activePanelTab: "debug-console" });
     appendDebugConsole("info", `── Running ${path} with Official SUAVE 2.5.2 ──`);
     state.debug.active = true;
     state.emit("debug-state");
     try {
-      const code = getFileBufferContent(path) ?? vfs.readFile(path) ?? "";
+      const code = isSuaveSrcTab
+        ? (activeTab.extra?.content ?? "")
+        : (getFileBufferContent(path) ?? vfs.readFile(path) ?? "");
       const res = await runPythonWithSuave({
         scriptPath: path,
         code,
