@@ -307,8 +307,8 @@ function renderExplorerView(container, headerActions) {
   treeSection.style.minHeight = "120px";
   container.appendChild(treeSection);
 
-  // FULL SUAVE-2.5.2 REPOSITORY TREE BROWSER (1,250 files — SUAVE, Vehicles, regression, doc, templates, ide)
-  const suaveCountLabel = suaveIndexLoaded?.fileCount || 1250;
+  // FULL SUAVE-2.5.2 REPOSITORY TREE BROWSER (1,261 files — SUAVE, Vehicles, regression, doc, templates, ide)
+  const suaveCountLabel = suaveIndexLoaded?.fileCount || 1261;
   container.appendChild(createCollapsibleSection(
     "suave-library",
     `SUAVE-2.5.2 (${suaveCountLabel.toLocaleString()})`,
@@ -318,7 +318,7 @@ function renderExplorerView(container, headerActions) {
     (body) => {
       const wrap = document.createElement("div");
       wrap.style.padding = "6px 8px";
-      wrap.innerHTML = `<input id="suave-lib-filter" class="vscode-input" placeholder="Search 1,250 SUAVE files (e.g. VTOL, concorde, B737, Fidelity_Zero)..." value="${escapeHtml(suaveLibFilter)}" />`;
+      wrap.innerHTML = `<input id="suave-lib-filter" class="vscode-input" placeholder="Search ${suaveCountLabel.toLocaleString()} SUAVE files (e.g. VTOL, concorde, B737, Fidelity_Zero)..." value="${escapeHtml(suaveLibFilter)}" />`;
       const listWrap = document.createElement("div");
       listWrap.style.cssText = "max-height:290px;overflow-y:auto;";
       body.append(wrap, listWrap);
